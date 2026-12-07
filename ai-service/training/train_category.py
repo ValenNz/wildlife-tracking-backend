@@ -1,3 +1,5 @@
+"""Latih classifier kategori suara (multinomial logistic regression) di atas embedding YAMNet pita penuh,
+lalu evaluasi pipeline lengkap (detektor tembakan + classifier kategori) pada data uji yang tidak dipakai latihan."""
 import sys, re, csv, collections, numpy as np, warnings; warnings.filterwarnings("ignore")
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
@@ -13,7 +15,7 @@ ESC_MAP = {"chainsaw": "chainsaw", "hand_saw": "chainsaw", "crackling_fire": "fi
            "chirping_birds": "animal_call", "frog": "animal_call", "crow": "animal_call", "rooster": "animal_call", "pig": "animal_call",
            "cow": "animal_call", "sheep": "animal_call", "hen": "animal_call", "cat": "animal_call"}
 DECOY = {"fireworks", "door_wood_knock"}
-rows = []
+rows = []  # (fb_emb+scores, nb_emb+scores, cat, split, src)
 def add(fb, nb, mapper, splitter):
     assert (fb["files"] == nb["files"]).all()
     Xf = np.hstack([fb["emb"], fb["scores"]]); Xn = np.hstack([nb["emb"], nb["scores"]])
@@ -34,12 +36,15 @@ def vn_split(f, l):
 add(vn_fb, vn_nb, lambda f, l: "gunshot" if l.endswith("gun") else "environment", vn_split)
 Xf = np.array([r[0] for r in rows]); Xn = np.array([r[1] for r in rows]); cat = np.array([r[2] for r in rows])
 split = np.array([r[3] for r in rows]); src = np.array([r[4] for r in rows])
+# 1) classifier kategori (tanpa tembakan & pengecoh; tembakan ditangani detektor khusus)
 CLS = ["chainsaw", "fire", "engine", "vehicle", "dog_bark", "human_voice", "animal_call", "environment"]
 tr = (split == "train") & np.isin(cat, CLS)
 sc = StandardScaler().fit(Xf[tr])
+# seimbangkan kelas (VN noise & singa sangat banyak)
 cw = {c: tr.sum() / (len(CLS) * max(1, (cat[tr] == c).sum())) for c in CLS}
 clf = LogisticRegression(C=float(sys.argv[4]) if len(sys.argv) > 4 else 0.01, max_iter=8000).fit(sc.transform(Xf[tr]), cat[tr], sample_weight=np.array([cw[c] for c in cat[tr]]))
 P = clf.predict_proba(sc.transform(Xf)); pred_cls = clf.classes_[P.argmax(1)]; conf = P.max(1)
+# 2) detektor tembakan yang sudah dilatih
 h = np.load(f"{D}/gunshot_head.npz"); z = (Xn - h["mean"]) / h["scale"]
 pg = 1 / (1 + np.exp(-np.clip(z @ h["coef"] + h["intercept"], -50, 50)))
 zs_gun = np.array([categories.classify(names, x[2048:].tolist(), [0.0] * 521)["category"] == "gunshot" for x in Xf])

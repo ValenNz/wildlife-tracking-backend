@@ -6,6 +6,10 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Otorisasi berbasis tabel role_permissions.
+ * Pemakaian: ->middleware('permission:create_data,update_data')  (cukup salah satu)
+ */
 class CheckPermission
 {
     public function handle(Request $request, Closure $next, string ...$permissions): Response

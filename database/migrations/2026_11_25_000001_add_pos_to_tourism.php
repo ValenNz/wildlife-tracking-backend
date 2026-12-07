@@ -5,6 +5,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * POS loket: penjualan tiket walk-in oleh kasir, sesi kas (buka/tutup + selisih kas), dan pembayaran tunai/QRIS/EDC.
+ */
 return new class extends Migration
 {
     public function up(): void
@@ -26,6 +29,7 @@ return new class extends Migration
         });
 
         Schema::table('bookings', function (Blueprint $table) {
+            // Pembeli walk-in tidak punya akun: user_id boleh kosong untuk penjualan loket.
             $table->foreignId('user_id')->nullable()->change();
             $table->enum('channel', ['online', 'pos'])->default('online')->after('user_id');
             $table->foreignId('pos_session_id')->nullable()->after('channel')
@@ -47,6 +51,7 @@ return new class extends Migration
 
     public function down(): void
     {
+        // Data transaksi loket tidak dihapus diam-diam: rollback ditolak bila sudah ada penjualan POS.
         if (DB::table('payments')->whereIn('method', ['cash', 'edc'])->exists() || DB::table('bookings')->where('channel', 'pos')->exists()) {
             throw new RuntimeException('Rollback dibatalkan: sudah ada transaksi POS. Ekspor/hapus data POS secara manual terlebih dahulu.');
         }

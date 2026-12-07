@@ -72,6 +72,7 @@ class AnimalController extends ApiController
         return $this->success($animal->fresh(['species', 'trackingDevice']), 'Status satwa diperbarui');
     }
 
+    /** Soft delete; kalung GPS dilepas agar bisa dipasang ke satwa lain. */
     public function destroy(int $id)
     {
         $animal = Animal::findOrFail($id);
@@ -122,6 +123,7 @@ class AnimalController extends ApiController
             ->orderByDesc('timestamp'));
     }
 
+    /** Riwayat pengamatan AI (kondisi fisik & perilaku) untuk satu individu. */
     public function aiObservations(int $animalId)
     {
         Animal::findOrFail($animalId);
@@ -154,6 +156,7 @@ class AnimalController extends ApiController
 
     private function validated(Request $request, ?Animal $animal = null): array
     {
+        // `name` (dipakai frontend) diterima sebagai alias `name_animal`.
         if (! $request->has('name_animal') && $request->has('name')) {
             $request->merge(['name_animal' => $request->input('name')]);
         }
@@ -177,6 +180,7 @@ class AnimalController extends ApiController
         return $data;
     }
 
+    /** Galeri re-identifikasi satwa (foto referensi + deteksi terverifikasi), tanpa vektor. */
     public function referencePhotos(int $animalId)
     {
         Animal::findOrFail($animalId);
@@ -187,6 +191,10 @@ class AnimalController extends ApiController
             ->orderByDesc('created_at'));
     }
 
+    /**
+     * Unggah foto referensi individu (mis. foto saat pemasangan kalung). Satwa terbesar di foto
+     * dipotong otomatis lalu diubah menjadi embedding MegaDescriptor untuk re-identifikasi.
+     */
     public function storeReferencePhoto(Request $request, WildlifeVisionClient $models, int $animalId)
     {
         $animal = Animal::findOrFail($animalId);

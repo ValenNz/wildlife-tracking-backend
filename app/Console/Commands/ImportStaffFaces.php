@@ -8,6 +8,12 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
+/**
+ * Daftarkan wajah staf dari folder dataset: satu subfolder per staf, nama folder = nama staf
+ * (awalan "face_" dibuang, mis. face_farrellino -> Farrellino).
+ *
+ *   php artisan staff:import-faces C:\path\staf_dataset --replace
+ */
 class ImportStaffFaces extends Command
 {
     protected $signature = 'staff:import-faces {path : folder dataset (subfolder per staf)} {--replace : hapus foto lama staf yang sama sebelum impor}';

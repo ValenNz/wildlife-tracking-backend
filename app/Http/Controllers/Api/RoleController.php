@@ -88,6 +88,7 @@ class RoleController extends ApiController
         return $this->list(Role::findOrFail($id)->permissions);
     }
 
+    /** Ganti seluruh set permission role secara transaksional. */
     public function syncPermissions(Request $request, int $id)
     {
         $role = Role::findOrFail($id);
@@ -134,6 +135,7 @@ class RoleController extends ApiController
         return array_key_exists($role->name_role, RolePermissionSeeder::ROLES);
     }
 
+    /** Mencegah admin mengunci dirinya sendiri dari pengelolaan role. */
     private function isOwnRole(Request $request, Role $role): bool
     {
         return (int) $request->user()->role_id === (int) $role->role_id;

@@ -13,6 +13,7 @@ abstract class TestCase extends BaseTestCase
 
     protected bool $seed = false;
 
+    /** Tambahkan jawaban CAPTCHA pendaftaran yang benar ke payload POST /register. */
     protected function withCaptcha(array $payload): array
     {
         $challenge = $this->getJson('/api/register/challenge')->assertOk()->json('data');
@@ -27,6 +28,7 @@ abstract class TestCase extends BaseTestCase
         $this->seed(DatabaseSeeder::class);
     }
 
+    /** ID entitas seed berdasarkan kolom unik (aman untuk MySQL yang tidak mereset auto-increment). */
     protected function idOf(string $model, string $column, string $value): int
     {
         $class = "App\\Models\\{$model}";
@@ -34,6 +36,7 @@ abstract class TestCase extends BaseTestCase
         return (int) $class::query()->where($column, $value)->value((new $class)->getKeyName());
     }
 
+    /** Login lewat endpoint asli dan kembalikan header Authorization. */
     protected function loginAs(string $username): array
     {
         $email = User::where('username', $username)->value('email');

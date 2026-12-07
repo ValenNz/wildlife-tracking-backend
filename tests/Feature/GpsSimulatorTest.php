@@ -51,6 +51,7 @@ class GpsSimulatorTest extends TestCase
 
         $latest = $readings->first();
         $this->assertTrue($latest->recorded_at->gt(now()->subSeconds(5)));
+        // Langkah maksimal 15 m per 10 detik (~0.00014°).
         $this->assertEqualsWithDelta(3.6415, $latest->latitude, 0.0002);
         $this->assertEqualsWithDelta(98.0395, $latest->longitude, 0.0002);
         $this->assertNotNull($collar->fresh()->last_recorded_at);

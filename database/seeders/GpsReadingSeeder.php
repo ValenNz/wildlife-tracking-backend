@@ -8,6 +8,7 @@ use App\Models\WeatherData;
 use App\Services\GeofenceService;
 use Illuminate\Database\Seeder;
 
+/** Membuat jejak GPS + cuaca, dan mengisi animal_geo_zones lewat geofence (bukan data acak). */
 class GpsReadingSeeder extends Seeder
 {
     public function run(GeofenceService $geofence): void

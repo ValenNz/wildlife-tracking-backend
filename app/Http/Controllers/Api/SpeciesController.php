@@ -68,6 +68,7 @@ class SpeciesController extends ApiController
         return $this->success(null, 'Spesies dihapus');
     }
 
+    /** Unggah/ganti model 3D (.glb) spesies. */
     public function uploadModel(Request $request, int $id)
     {
         $species = Species::findOrFail($id);
@@ -87,6 +88,7 @@ class SpeciesController extends ApiController
             'model_path' => $path,
             'model_source' => $data['model_source'],
             'model_credit' => strip_tags($data['model_credit']),
+            // Titik keterangan model lama belum tentu cocok dengan bentuk model baru.
             'model_hotspots' => null,
         ])->save();
         if ($old && $old !== $path) {
@@ -150,6 +152,7 @@ class SpeciesController extends ApiController
             'model_hotspots.*.normal' => ['nullable', 'string', $point],
         ]);
 
+        // Konten tampil ke publik: buang tag HTML dari semua teks.
         array_walk_recursive($data, function (&$value) {
             if (is_string($value)) {
                 $value = trim(strip_tags($value));

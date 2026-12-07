@@ -11,6 +11,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
+/**
+ * Pemesanan milik pengunjung yang login (izin book_tickets).
+ * Semua akses dibatasi ke pemesanan milik user sendiri; pemesanan orang lain selalu 404 (tidak membocorkan keberadaannya).
+ */
 class VisitorBookingController extends ApiController
 {
     private const RELATIONS = ['route:route_id,slug,name,entry_point,meeting_point,start_time,duration_hours,duration_days,bring_list,rules',
@@ -70,6 +74,7 @@ class VisitorBookingController extends ApiController
 
     public function uploadProof(Request $request, string $code)
     {
+        // Gambar atau PDF saja; ukuran dibatasi; disimpan di storage privat.
         $request->validate(['file' => 'required|file|mimes:jpg,jpeg,png,webp,pdf|max:5120']);
 
         $this->bookings->submitProof($this->own($request, $code), $request->file('file'));
@@ -78,6 +83,7 @@ class VisitorBookingController extends ApiController
         return $this->success($this->present($booking), 'Bukti pembayaran terkirim. Petugas akan memverifikasi.');
     }
 
+    /** Isi QR tiket; hanya untuk pemesanan lunas milik sendiri. */
     public function ticket(Request $request, string $code)
     {
         $booking = $this->own($request, $code)->load(self::RELATIONS);
@@ -115,6 +121,7 @@ class VisitorBookingController extends ApiController
             'comment' => 'nullable|string|max:1000',
         ]);
 
+        // Komentar tampil publik: tag HTML dibuang (cegah XSS tersimpan).
         $review = TourReview::create([
             'booking_id' => $booking->booking_id,
             'user_id' => $booking->user_id,
@@ -128,6 +135,7 @@ class VisitorBookingController extends ApiController
         return $this->success($review, 'Terima kasih atas ulasannya.', 201);
     }
 
+    /** Bayar online lewat Midtrans Snap: kembalikan URL halaman pembayaran Midtrans. */
     public function payOnline(Request $request, string $code, MidtransService $midtrans)
     {
         if (! MidtransService::enabled()) {
@@ -151,6 +159,10 @@ class VisitorBookingController extends ApiController
         ], 'Lanjutkan pembayaran di halaman Midtrans.');
     }
 
+    /**
+     * Simulator payment gateway gratis (QRIS / Virtual Account / E-Wallet) untuk pengembangan & demo.
+     * Memverifikasi pembayaran secara otomatis lewat BookingService::markPaid tanpa campur tangan petugas.
+     */
     public function simulatePayment(Request $request, string $code)
     {
         if (app()->isProduction() || ! config('services.tourism.payment_simulator')) {

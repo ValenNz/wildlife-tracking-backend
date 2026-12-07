@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\ActivityLog;
 use Illuminate\Http\Request;
 
+/** Audit log bersifat append-only: hanya bisa dibaca melalui API. */
 class ActivityLogController extends ApiController
 {
     public function index(Request $request)

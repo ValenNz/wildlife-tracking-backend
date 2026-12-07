@@ -4,6 +4,18 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * Modul wisata (role pengunjung):
+ *  - ticket_prices    : tarif masuk & kegiatan (PNBP PP 36/2024) yang bisa diubah admin
+ *  - public_holidays  : hari libur nasional (tarif hari libur)
+ *  - tour_routes      : paket tur/rute beserta itinerary, kelengkapan, satwa yang mungkin terlihat
+ *  - tour_guides      : profil pemandu yang ditampilkan ke pengunjung (tanpa kontak pribadi)
+ *  - guide_shifts     : jadwal kerja pemandu per tanggal & rute, dengan kuota pengunjung
+ *  - bookings         : pemesanan tiket/tur, harga dikunci saat dipesan (snapshot)
+ *  - booking_participants : nama peserta (tanpa nomor identitas)
+ *  - payments         : transaksi pembayaran per pemesanan
+ *  - tour_reviews     : ulasan setelah kunjungan selesai
+ */
 return new class extends Migration
 {
     public function up(): void

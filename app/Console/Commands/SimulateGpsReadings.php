@@ -8,7 +8,15 @@ use App\Services\GeofenceService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
-
+/**
+ * Mengirim satu titik GPS baru untuk setiap kalung aktif yang terpasang pada satwa aktif.
+ *
+ * Dipakai selama kalung fisik belum mengirim data sendiri. Titik baru melanjutkan
+ * arah gerak titik sebelumnya (jalan acak berkorelasi) dan ditarik kembali bila satwa
+ * keluar lebih dari HOME_RANGE_M dari titik pertamanya, sehingga jejaknya tetap
+ * berada di wilayah jelajah yang sama. Hasilnya melewati GeofenceService seperti
+ * data kalung sungguhan (kunjungan zona & peringatan zona rawan tetap tercatat).
+ */
 class SimulateGpsReadings extends Command
 {
     protected $signature = 'tracking:simulate-gps';
@@ -45,6 +53,7 @@ class SimulateGpsReadings extends Command
                 ->limit(2)
                 ->get();
 
+            // Tanpa titik awal kita tidak tahu wilayah jelajahnya; lewati.
             if ($recent->isEmpty() || $recent->first()->recorded_at->gte($now)) {
                 continue;
             }
@@ -84,6 +93,7 @@ class SimulateGpsReadings extends Command
         return self::SUCCESS;
     }
 
+    /** @param  GpsReading[]  $recent  titik terbaru lebih dulu */
     private function nextPoint(array $recent, GpsReading $home): array
     {
         $last = $recent[0];
@@ -91,6 +101,7 @@ class SimulateGpsReadings extends Command
         $lon = (float) $last->longitude;
         $metersPerDegLon = self::EARTH_M_PER_DEG * cos(deg2rad($lat));
 
+        // Arah dari dua titik terakhir; titik pertama memakai arah acak.
         if (isset($recent[1])) {
             $dNorth = ($lat - (float) $recent[1]->latitude) * self::EARTH_M_PER_DEG;
             $dEast = ($lon - (float) $recent[1]->longitude) * $metersPerDegLon;
@@ -108,6 +119,8 @@ class SimulateGpsReadings extends Command
             $heading += deg2rad(mt_rand(-35, 35));
         }
 
+        // Kira-kira 1 dari 5 titik satwa diam (makan/istirahat); selebihnya berjalan
+        // 3–15 m per 10 detik (±1–5 km/jam, kecepatan jalan harimau/gajah/orangutan).
         $step = mt_rand(1, 5) === 1 ? mt_rand(0, 2) : mt_rand(3, 15);
 
         return [

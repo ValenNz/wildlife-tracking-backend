@@ -6,10 +6,19 @@ use App\Models\AnimalEmbedding;
 use App\Models\StaffFace;
 use Illuminate\Support\Collection;
 
+/**
+ * Mencocokkan wajah dari kamera dengan galeri wajah staf (SFace, kemiripan kosinus).
+ *
+ * Ambang dikalibrasi (ai-service/training/README.md):
+ *  - >= face_threshold (0,40)          -> staff          : nama staf
+ *  - >= face_possible_threshold (0,30) -> possible_staff : "Kemungkinan <nama>", tetap diperlakukan tidak dikenal
+ *  - lainnya                           -> unknown        : "Tidak dikenal / pengunjung"
+ */
 class FaceMatcher
 {
     public const UNKNOWN_LABEL = 'Tidak dikenal / pengunjung';
 
+    /** @var Collection<string, array>|null nama => daftar vektor */
     private ?Collection $gallery = null;
 
     public function gallery(): Collection
@@ -22,6 +31,10 @@ class FaceMatcher
             ]);
     }
 
+    /**
+     * @param  array<int, array{embedding?: array, bbox?: array, confidence?: float, time_seconds?: float}>  $faces
+     * @return array<int, array> hasil per wajah, tanpa embedding
+     */
     public function match(array $faces): array
     {
         $known = (float) config('services.ai_vision.face_threshold', 0.40);

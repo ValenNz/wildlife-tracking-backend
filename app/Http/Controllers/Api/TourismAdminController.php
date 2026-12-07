@@ -17,10 +17,12 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
+/** Pengelolaan wisata oleh petugas (izin manage_tourism). */
 class TourismAdminController extends ApiController
 {
     public function __construct(private BookingService $bookings) {}
 
+    // ---------------------------------------------------------------- Rute / paket tur
 
     public function routes()
     {
@@ -52,6 +54,7 @@ class TourismAdminController extends ApiController
     {
         $route = TourRoute::findOrFail($id);
         if (Booking::where('route_id', $id)->exists()) {
+            // Riwayat transaksi harus tetap utuh: rute yang pernah dipesan hanya dinonaktifkan.
             $route->update(['is_active' => false]);
 
             return $this->success($route, 'Rute sudah pernah dipesan, jadi dinonaktifkan (bukan dihapus).');
@@ -113,6 +116,7 @@ class TourismAdminController extends ApiController
         return $slug;
     }
 
+    // ---------------------------------------------------------------- Pemandu
 
     public function guides()
     {
@@ -183,6 +187,7 @@ class TourismAdminController extends ApiController
         ]);
     }
 
+    // ---------------------------------------------------------------- Jadwal shift
 
     public function shifts(Request $request)
     {
@@ -265,12 +270,14 @@ class TourismAdminController extends ApiController
         return $data;
     }
 
+    // ---------------------------------------------------------------- Tarif & hari libur
 
     public function prices()
     {
         return $this->list(TicketPrice::orderBy('category')->orderBy('code'));
     }
 
+    /** Ubah nominal/status tarif bila regulasi berubah. Pemesanan lama tetap memakai harga saat dipesan. */
     public function updatePrice(Request $request, int $id)
     {
         $price = TicketPrice::findOrFail($id);
@@ -307,6 +314,7 @@ class TourismAdminController extends ApiController
         return $this->success(null, 'Hari libur dihapus');
     }
 
+    // ---------------------------------------------------------------- Pemesanan & pembayaran
 
     public function bookings(Request $request)
     {
@@ -378,6 +386,7 @@ class TourismAdminController extends ApiController
         return $this->success($this->bookings->rejectPayment($payment, $request->user(), $data['reason']), 'Bukti pembayaran ditolak.');
     }
 
+    // ---------------------------------------------------------------- Ulasan
 
     public function reviews()
     {

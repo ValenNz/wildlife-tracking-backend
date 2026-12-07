@@ -2,6 +2,9 @@
 
 namespace App\Services\Ai;
 
+/**
+ * Kosakata baku hasil analisis AI (kode disimpan di DB, label untuk tampilan).
+ */
 final class AnalysisVocabulary
 {
     public const PHYSICAL_CONDITIONS = [
@@ -48,6 +51,7 @@ final class AnalysisVocabulary
         'critical' => 'Kritis',
     ];
 
+    /** Sinonim -> kode baku. */
     private const CONDITION_SYNONYMS = [
         'injured' => ['injur', 'luka', 'wound', 'bleed', 'darah', 'pincang', 'limp', 'cacat'],
         'sick' => ['sick', 'sakit', 'illness', 'lemah', 'weak', 'lethargic', 'disease', 'penyakit', 'infeksi'],

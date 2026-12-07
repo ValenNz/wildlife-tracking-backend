@@ -8,8 +8,10 @@ use App\Services\Ai\WildlifeVisionClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
+/** Galeri wajah staf untuk pengenalan wajah di kamera (hanya admin: data biometrik). */
 class StaffFaceController extends ApiController
 {
+    /** Daftar staf terdaftar beserta jumlah foto wajahnya. */
     public function index()
     {
         $rows = StaffFace::query()->with('user:user_id,username,full_name')->orderBy('name')->orderBy('staff_face_id')->get();
@@ -23,6 +25,7 @@ class StaffFaceController extends ApiController
         ])->values());
     }
 
+    /** Tambah satu foto wajah staf: multipart `file` + `name` (atau `user_id`, nama diambil dari akun). */
     public function store(Request $request, WildlifeVisionClient $models)
     {
         $data = $request->validate([
@@ -84,6 +87,7 @@ class StaffFaceController extends ApiController
         return $this->success(null, 'Foto wajah staf dihapus');
     }
 
+    /** Hapus semua foto wajah seorang staf (mis. staf keluar). */
     public function destroyByName(Request $request)
     {
         $name = (string) $request->validate(['name' => 'required|string|max:100'])['name'];

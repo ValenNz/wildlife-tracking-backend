@@ -10,10 +10,12 @@ use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
+/** Pembayaran online Midtrans Snap: pembuatan transaksi, verifikasi tanda tangan, cek status ulang, idempoten. */
 class MidtransTest extends TestCase
 {
     private const KEY = 'SB-Mid-server-UJI-123';
 
+    /** Respons API status Midtrans berikutnya (diubah di tengah tes). */
     private array $status = [];
 
     private function fakeMidtrans(): void
@@ -79,6 +81,7 @@ class MidtransTest extends TestCase
         $this->postJson("/api/visitor/bookings/{$code}/pay-online", [], $h)->assertOk()
             ->assertJsonPath('data.redirect_url', 'https://app.sandbox.midtrans.com/snap/v4/redirection/snap-token');
 
+        // Item harus berjumlah sama dengan gross_amount, server key dikirim sebagai Basic Auth.
         Http::assertSent(function (ClientRequest $request) use ($booking) {
             $items = collect($request['item_details'])->sum(fn ($item) => $item['price'] * $item['quantity']);
 
@@ -89,20 +92,23 @@ class MidtransTest extends TestCase
 
         $payment = Payment::where('booking_id', $booking->booking_id)->where('method', 'gateway')->first();
 
+        // Tanda tangan salah ditolak dan tidak memanggil API status.
         $this->notify($payment, ['signature_key' => str_repeat('0', 128)])->assertUnauthorized();
         $this->assertSame('pending_payment', $booking->fresh()->status);
 
+        // Status selalu diambil ulang dari Midtrans: body notifikasi "settlement" palsu tidak cukup.
         $this->status = ['transaction_status' => 'pending', 'gross_amount' => $payment->amount.'.00', 'transaction_id' => 'trx-1'];
         $this->notify($payment, ['transaction_status' => 'settlement'])->assertOk()->assertJsonPath('data.status', 'pending');
         $this->assertSame('pending_payment', $booking->fresh()->status);
 
         $this->status = ['transaction_status' => 'settlement', 'gross_amount' => $payment->amount.'.00', 'transaction_id' => 'trx-1'];
         $this->notify($payment)->assertOk()->assertJsonPath('data.status', 'paid');
-        $this->notify($payment)->assertOk();
+        $this->notify($payment)->assertOk(); // idempoten
 
         $booking->refresh();
         $this->assertSame('paid', $booking->status);
         $this->assertNotNull($booking->ticket_token_hash);
+        // Tagihan transfer manual yang masih terbuka tidak berlaku lagi.
         $this->assertSame('expired', Payment::where('booking_id', $booking->booking_id)->where('method', 'bank_transfer')->value('status'));
         $this->getJson("/api/visitor/bookings/{$code}/ticket", $h)->assertOk();
     }

@@ -66,6 +66,11 @@ class AuthController extends ApiController
         ], 'Login berhasil');
     }
 
+    /**
+     * Pendaftaran mandiri pengunjung. Role selalu "pengunjung" (tidak bisa dipilih dari input),
+     * sehingga pendaftar tidak pernah mendapat akses ke data konservasi.
+     */
+    /** Soal keamanan untuk formulir pendaftaran (publik). */
     public function registerChallenge()
     {
         return $this->success(RegistrationGuard::enabled() ? RegistrationGuard::issue() : null);
@@ -79,6 +84,7 @@ class AuthController extends ApiController
             'email' => 'required|email|max:150|unique:users,email',
             'phone' => 'nullable|string|max:30',
             'password' => ['required', 'string', 'confirmed', Password::min(8)->letters()->numbers()],
+            // Honeypot: tidak terlihat oleh manusia di FE; bot yang mengisinya ditolak.
             'website' => 'prohibited',
             'captcha_token' => RegistrationGuard::enabled() ? 'required|string|max:500' : 'nullable',
             'captcha_answer' => RegistrationGuard::enabled() ? 'required' : 'nullable',
@@ -145,6 +151,10 @@ class AuthController extends ApiController
         return $this->success(self::presentUser($request->user()->load('role.permissions')));
     }
 
+    /**
+     * Bentuk agregat user: user_id, role_id, username, name_role + objek role.
+     * Kolom password & token tidak pernah dikembalikan.
+     */
     public static function presentUser(User $user): array
     {
         $role = $user->role;

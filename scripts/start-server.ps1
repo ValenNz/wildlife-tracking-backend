@@ -1,3 +1,9 @@
+# Menjalankan backend Wildlife Tracking untuk dipakai tim lewat Cloudflare Tunnel (Windows).
+# Membuka 4 jendela: Laravel, worker antrean AI, ai-service (YAMNet), dan Cloudflare Tunnel.
+#
+# Pemakaian (dari root repo):   powershell -ExecutionPolicy Bypass -File scripts\start-server.ps1
+# Opsi:  -NoTunnel  (hanya lokal)   -NoAi  (tanpa ai-service)   -Port 8000
+
 param(
     [int]$Port = 8000,
     [int]$AiPort = 8001,
@@ -39,6 +45,7 @@ if (-not $NoAi) {
 }
 
 if (-not $NoTunnel) {
+    # winget memasang cloudflared di Program Files tanpa menambahkannya ke PATH.
     $cloudflared = (Get-Command cloudflared -ErrorAction SilentlyContinue).Source
     if (-not $cloudflared) {
         $cloudflared = @(

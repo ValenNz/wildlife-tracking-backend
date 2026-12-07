@@ -4,6 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
+/** Tabel antrean Laravel (QUEUE_CONNECTION=database) untuk analisis AI di background. */
 return new class extends Migration
 {
     public function up(): void

@@ -8,6 +8,15 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
+/**
+ * Integrasi Midtrans Snap (QRIS, virtual account bank, e-wallet, kartu) untuk pembayaran tiket online.
+ * Aktif hanya bila MIDTRANS_SERVER_KEY diisi. Server key tidak pernah dikirim ke browser.
+ *
+ * Keamanan notifikasi:
+ *  1. signature_key = SHA512(order_id + status_code + gross_amount + server_key) dicek dengan hash_equals;
+ *  2. status transaksi lalu DIAMBIL ULANG dari API Midtrans (bukan dipercaya dari body notifikasi);
+ *  3. nominal harus sama dengan tagihan; pemrosesan idempoten (markPaid aman dipanggil berulang).
+ */
 class MidtransService
 {
     public function __construct(private BookingService $bookings) {}
@@ -36,12 +45,18 @@ class MidtransService
         return $base.'/v2/'.rawurlencode($orderId).'/status';
     }
 
+    /**
+     * Buat transaksi Snap baru untuk pemesanan yang menunggu pembayaran.
+     *
+     * @return array{payment: Payment, redirect_url: string, token: string}
+     */
     public function createTransaction(Booking $booking): array
     {
         if (! self::enabled()) {
             throw new RuntimeException('Pembayaran online belum diaktifkan.');
         }
 
+        // Transaksi gateway lama yang belum dibayar dibatalkan agar hanya satu tagihan online yang berlaku.
         $booking->payments()->where('method', 'gateway')->where('status', 'pending')->update(['status' => 'expired']);
 
         $payment = $booking->payments()->create([
@@ -51,6 +66,7 @@ class MidtransService
             'status' => 'pending',
         ]);
 
+        // Rincian item harus berjumlah sama persis dengan gross_amount.
         $items = collect($booking->price_lines)->map(fn (array $line) => [
             'id' => substr((string) $line['code'], 0, 50),
             'price' => (int) $line['unit_price'] * max(1, (int) $line['days']),
@@ -92,6 +108,7 @@ class MidtransService
         return hash_equals($expected, (string) ($notification['signature_key'] ?? ''));
     }
 
+    /** Proses notifikasi yang tanda tangannya sudah valid. Mengembalikan status pembayaran setelah diproses. */
     public function handleNotification(string $orderId): string
     {
         $payment = Payment::where('reference', $orderId)->where('method', 'gateway')->firstOrFail();
@@ -115,6 +132,7 @@ class MidtransService
             if (in_array($payment->booking->status, ['pending_payment', 'awaiting_verification'], true) || $payment->status === 'paid') {
                 $this->bookings->markPaid($payment, null, (string) $status->json('transaction_id'));
             } else {
+                // Dibayar setelah pemesanan kedaluwarsa/dibatalkan: catat untuk pengembalian dana manual.
                 Log::warning('Pembayaran Midtrans masuk untuk pemesanan yang tidak aktif', ['order_id' => $orderId]);
                 $payment->forceFill(['status' => 'paid', 'paid_at' => now(), 'gateway_transaction_id' => (string) $status->json('transaction_id')])->save();
             }

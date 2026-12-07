@@ -6,6 +6,7 @@ use App\Services\Tourism\MidtransService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
+/** POST /payments/midtrans/notification — notifikasi HTTP dari Midtrans (atur URL ini di dashboard Midtrans). */
 class MidtransNotificationController extends ApiController
 {
     public function __invoke(Request $request, MidtransService $midtrans)
@@ -30,6 +31,7 @@ class MidtransNotificationController extends ApiController
         try {
             $status = $midtrans->handleNotification($notification['order_id']);
         } catch (\RuntimeException $e) {
+            // 5xx membuat Midtrans mengirim ulang notifikasi nanti.
             return $this->error($e->getMessage(), 503);
         }
 

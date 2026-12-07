@@ -1,3 +1,4 @@
+# Embedding wajah foto staf (satu subfolder per staf) -> staff_emb.npy untuk eval_faces.py. Argumen: <ai-service> <staf_dataset> <out.npy>
 import sys, glob, itertools, numpy as np
 sys.path.insert(0, sys.argv[1]); import faces as F
 m = F.FaceModel(); data = []

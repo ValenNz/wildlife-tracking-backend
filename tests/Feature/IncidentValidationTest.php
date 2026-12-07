@@ -9,6 +9,7 @@ use App\Models\Species;
 use App\Services\GeoService;
 use Tests\TestCase;
 
+/** Validasi insiden: status baku, kecocokan satwa-spesies, zona terhapus, hitung ulang zona saat koordinat berubah. */
 class IncidentValidationTest extends TestCase
 {
     protected function setUp(): void
@@ -54,6 +55,7 @@ class IncidentValidationTest extends TestCase
         $id = $this->postJson('/api/incident-reports', $this->payload(), $h)->assertCreated()->json('data.report_id');
         IncidentReport::whereKey($id)->update(['zone_id' => null]);
         $this->putJson("/api/incident-reports/{$id}", ['latitude' => 3.61, 'longitude' => 97.91], $h)->assertOk();
+        // Zona dihitung ulang dari koordinat baru (bisa null bila titik di luar semua zona, tetapi kolom tidak lagi basi).
         $expected = app(GeoService::class)->resolveZone(3.61, 97.91, 0)?->zone_id;
         $this->assertSame($expected, IncidentReport::find($id)->zone_id);
     }

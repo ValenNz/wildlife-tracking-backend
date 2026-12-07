@@ -1,3 +1,4 @@
+# Evaluasi re-identifikasi MegaDescriptor pada ATRW (reid_list_train.csv + folder train/).
 import csv, sys, time, random, collections, numpy as np, torch, timm
 from PIL import Image
 import torchvision.transforms as T
@@ -17,6 +18,7 @@ sim = E @ E.T; np.fill_diagonal(sim, -1)
 order = np.argsort(-sim, axis=1)
 top1 = np.mean(ids[order[:, 0]] == ids); top5 = np.mean([ids[i] in ids[order[i, :5]] for i in range(len(ids))])
 print(f"leave-one-out: top-1 {top1:.1%}, top-5 {top5:.1%}")
+# skenario lapangan: galeri 3 foto referensi per individu, sisanya kueri; termasuk individu tak dikenal (open-set)
 rng = random.Random(0); by = collections.defaultdict(list)
 for i, k in enumerate(ids): by[k].append(i)
 known = [k for k, v in by.items() if len(v) >= 5]; rng.shuffle(known)

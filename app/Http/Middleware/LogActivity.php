@@ -7,6 +7,10 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Mencatat setiap request tulis (POST/PUT/PATCH/DELETE) yang berhasil ke activity_log.
+ * Isi body tidak dicatat agar password/token tidak bocor ke log.
+ */
 class LogActivity
 {
     public function handle(Request $request, Closure $next): Response

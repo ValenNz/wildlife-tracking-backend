@@ -9,6 +9,12 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Menghitung harga pemesanan di server. Harga dari klien tidak pernah dipakai.
+ *
+ * Tiket masuk (PNBP PP 36/2024) dihitung per orang per hari kunjungan; hari Minggu dan libur nasional
+ * memakai tarif hari libur. Jasa pemandu dihitung per orang dari paket rute.
+ */
 class PricingService
 {
     public function dayType(CarbonInterface $date): string
@@ -20,6 +26,9 @@ class PricingService
         return PublicHoliday::whereDate('holiday_date', $date->toDateString())->exists() ? 'holiday' : 'weekday';
     }
 
+    /**
+     * @return array{day_type: string, lines: array<int, array{code: string, label: string, quantity: int, unit_price: int, days: int, subtotal: int}>, total: int}
+     */
     public function quote(TourRoute $route, string $visitDate, int $wni, int $wna, int $students, int $drones = 0, int $porters = 0): array
     {
         $date = Carbon::parse($visitDate);

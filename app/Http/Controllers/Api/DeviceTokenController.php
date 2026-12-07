@@ -9,6 +9,14 @@ use App\Services\ApiSessionService;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
 
+/**
+ * Token API khusus perangkat lapangan (kamera jebak, perekam suara, kalung GPS).
+ *
+ * - Tidak kedaluwarsa karena idle (perangkat bisa berhari-hari tidak mengirim data), berbeda dengan token user (2 jam).
+ * - Hanya boleh mengirim data perangkatnya sendiri (middleware RestrictDeviceTokens).
+ * - Ditampilkan SEKALI saat dibuat; yang disimpan hanya hash-nya. Membuat token baru mencabut token lama.
+ * - Dimiliki akun sistem "sistem-perangkat" (bukan akun petugas), sehingga mencabut akun petugas tidak memutus perangkat.
+ */
 class DeviceTokenController extends ApiController
 {
     public function show(int $id)
@@ -61,6 +69,7 @@ class DeviceTokenController extends ApiController
         return $count;
     }
 
+    /** Akun sistem pemilik token perangkat (role konservasionis: punya create_data). Tidak bisa dipakai login. */
     private function systemUser(): User
     {
         return User::firstOrCreate(['username' => 'sistem-perangkat'], [

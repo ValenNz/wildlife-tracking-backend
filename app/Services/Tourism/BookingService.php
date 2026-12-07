@@ -15,6 +15,15 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
+/**
+ * Siklus pemesanan: pesan (kuota dikunci) -> bayar (bukti/gateway) -> diverifikasi -> tiket QR -> check-in.
+ *
+ * Keamanan:
+ *  - Harga & status hanya ditetapkan server; kuota shift dicek di dalam transaksi dengan lockForUpdate
+ *    sehingga dua pemesanan bersamaan tidak bisa melebihi kapasitas.
+ *  - Kode pemesanan dan referensi pembayaran acak (tidak bisa ditebak berurutan).
+ *  - Token tiket = HMAC(APP_KEY, id|kode): tidak disimpan polos, tidak bisa dipalsukan tanpa APP_KEY.
+ */
 class BookingService
 {
     public const DISK = 'local';
@@ -28,9 +37,15 @@ class BookingService
         return max(0, (int) $shift->capacity - (int) $used);
     }
 
+    /**
+     * @param  array{route_id: int, shift_id: int, wni_count?: int, wna_count?: int, student_count?: int, drone_count?: int,
+     *   contact_name: string, contact_phone: string, emergency_contact: string, notes?: ?string,
+     *   participants: array<int, array{full_name: string, visitor_type: string, age?: ?int}>, payment_method: string}  $data
+     */
     public function create(User $user, array $data): Booking
     {
         return DB::transaction(function () use ($user, $data) {
+            /** @var GuideShift $shift */
             $shift = GuideShift::whereKey($data['shift_id'])->lockForUpdate()->firstOrFail();
             $route = TourRoute::whereKey($data['route_id'])->where('is_active', true)->firstOrFail();
 
@@ -99,6 +114,7 @@ class BookingService
         });
     }
 
+    /** @param array<int, array{full_name: string, visitor_type: string, age?: ?int}> $participants */
     public function assertParticipants(TourRoute $route, array $participants, int $wni, int $wna, int $students): void
     {
         $counts = ['wni' => 0, 'wna' => 0, 'pelajar' => 0];
@@ -118,6 +134,7 @@ class BookingService
         }
     }
 
+    /** Pemesanan yang lewat batas bayar dilepas kuotanya. */
     public function expireStale(): int
     {
         $ids = Booking::where('status', 'pending_payment')->where('expires_at', '<=', now())->pluck('booking_id');
@@ -154,6 +171,7 @@ class BookingService
         });
     }
 
+    /** Dipanggil petugas (verifikasi bukti) atau webhook gateway yang tanda tangannya valid. */
     public function markPaid(Payment $payment, ?User $verifier = null, ?string $gatewayTransactionId = null): Booking
     {
         return DB::transaction(function () use ($payment, $verifier, $gatewayTransactionId) {
@@ -161,7 +179,7 @@ class BookingService
             $booking = Booking::whereKey($payment->booking_id)->lockForUpdate()->first();
 
             if ($payment->status === 'paid') {
-                return $booking;
+                return $booking; // idempoten: webhook bisa terkirim lebih dari sekali
             }
             if (! in_array($booking->status, ['pending_payment', 'awaiting_verification'], true)) {
                 throw new ConflictHttpException('Pemesanan tidak dalam status menunggu pembayaran.');
@@ -173,6 +191,7 @@ class BookingService
             $payment->gateway_transaction_id = $gatewayTransactionId;
             $payment->save();
 
+            // Tagihan lain yang masih terbuka untuk pemesanan ini (mis. transfer manual) tidak berlaku lagi.
             $booking->payments()->where('payment_id', '!=', $payment->payment_id)->where('status', 'pending')->update(['status' => 'expired']);
 
             $booking->status = 'paid';
@@ -199,6 +218,7 @@ class BookingService
             $payment->rejection_reason = $reason;
             $payment->save();
 
+            // Pengunjung diberi waktu bayar baru untuk mengunggah ulang bukti yang benar.
             $booking = $payment->booking;
             $booking->update([
                 'status' => 'pending_payment',
@@ -239,6 +259,7 @@ class BookingService
         });
     }
 
+    /** Token QR tiket. Hanya dikirim ke pemilik pemesanan yang sudah lunas. */
     public function ticketToken(Booking $booking): string
     {
         return substr(hash_hmac('sha256', "ticket|{$booking->booking_id}|{$booking->booking_code}", (string) config('app.key')), 0, 32);
@@ -249,6 +270,7 @@ class BookingService
         return $booking->booking_code.'.'.$this->ticketToken($booking);
     }
 
+    /** Check-in di pintu masuk dari isi QR "KODE.TOKEN". */
     public function checkIn(string $payload, User $officer): Booking
     {
         [$code, $token] = array_pad(explode('.', trim($payload), 2), 2, '');
@@ -281,7 +303,7 @@ class BookingService
     private function notifyOwner(Booking $booking, string $message): void
     {
         if ($booking->user_id === null) {
-            return;
+            return; // penjualan loket (walk-in) tidak punya akun pemilik
         }
         Notification::create([
             'user_id' => $booking->user_id,
@@ -291,9 +313,11 @@ class BookingService
         ]);
     }
 
+    /** @param class-string<Model> $model */
     public function uniqueCode(string $model, string $column, string $prefix, int $length = 8): string
     {
         do {
+            // Tanpa huruf/angka yang mirip (0/O, 1/I) agar mudah dibacakan di loket.
             $code = $prefix.substr(str_shuffle(str_repeat('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 4)), 0, $length);
         } while ($model::where($column, $code)->exists());
 

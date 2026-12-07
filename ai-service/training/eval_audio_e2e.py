@@ -1,3 +1,4 @@
+"""Evaluasi end-to-end pipeline suara produksi (audio_pipeline.classify) pada data uji yang tidak dipakai latihan."""
 import sys, glob, re, time, json, collections
 sys.path.insert(0, sys.argv[1])
 from yamnet_model import YamnetModel
@@ -13,7 +14,7 @@ ESC_MAP = {"chainsaw": "chainsaw", "hand_saw": "chainsaw", "crackling_fire": "fi
            "chirping_birds": "animal_call", "frog": "animal_call", "crow": "animal_call", "rooster": "animal_call", "pig": "animal_call",
            "cow": "animal_call", "sheep": "animal_call", "hen": "animal_call", "cat": "animal_call",
            "fireworks": "decoy", "door_wood_knock": "decoy"}
-items = []
+items = []  # (path, expected, source, subgroup)
 for f in sorted(glob.glob(f"{D}/esc/*__5-*.wav")):
     c = f.split("/")[-1].split("__")[0]; items.append((f, ESC_MAP[c], "ESC-50 fold 5", c))
 for g in ["AR10m", "AR50m", "AR150m", "AR350m", "hunting_rifle_10m", "hunting_rifle_50m", "hunting_rifle_150m", "hunting_rifle_350m", "shotgun10m", "shotgun50m", "shotgun150m", "shotgun350m", "hyenas", "lions_sub"]:

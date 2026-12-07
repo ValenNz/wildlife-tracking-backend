@@ -27,17 +27,33 @@ use App\Http\Controllers\Api\TourismCatalogController;
 use App\Http\Controllers\Api\TrackingDeviceController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\VisitorBookingController;
+use App\Http\Controllers\Api\VoiceAssistantController;
 use App\Http\Controllers\Api\WeatherDataController;
 use App\Http\Controllers\Api\WildlifeCatalogController;
 use App\Http\Middleware\RestrictDeviceTokens;
 use Illuminate\Support\Facades\Route;
 
+/*
+|--------------------------------------------------------------------------
+| API Routes
+|--------------------------------------------------------------------------
+| Semua route didaftarkan dua kali: tanpa prefix (/api/...) yang dipakai
+| frontend saat ini, dan dengan prefix versi (/api/v1/...) sesuai dokumen
+| analisis kebutuhan. Otorisasi memakai permission dari tabel role_permissions.
+|
+| Permission: view_data, create_data, update_data, delete_data, manage_users,
+| manage_roles, view_reports, manage_master_data, upload_media, verify_ai, export_data
+*/
+
 $routes = function () {
+    // ---------------------------------------------------------------- Auth (publik)
+    // Prefix throttle wajib: tanpa prefix, semua route throttle memakai satu penghitung per user/IP yang sama.
     Route::middleware('throttle:20,1,auth')->group(function () {
         Route::post('login', [AuthController::class, 'login']);
         Route::post('auth/login', [AuthController::class, 'login']);
     });
 
+    // ---------------------------------------------------------------- Wisata: publik (tanpa login)
     Route::post('register', [AuthController::class, 'register'])->middleware('throttle:5,1,register');
     Route::get('register/challenge', [AuthController::class, 'registerChallenge'])->middleware('throttle:30,1,register-challenge');
     Route::middleware('throttle:60,1,tourism-catalog')->prefix('tourism')->group(function () {
@@ -52,6 +68,8 @@ $routes = function () {
         Route::post('quote', [TourismCatalogController::class, 'quote']);
         Route::get('payment-info', [TourismCatalogController::class, 'paymentInfo']);
     });
+    // Notifikasi payment gateway; keaslian dicek lewat tanda tangan HMAC, bukan login.
+    // Ensiklopedia satwa (profil spesies + model 3D). Tanpa data individu/lokasi.
     Route::middleware('throttle:60,1,wildlife-catalog')->prefix('wildlife')->group(function () {
         Route::get('species', [WildlifeCatalogController::class, 'index']);
         Route::get('species/{id}', [WildlifeCatalogController::class, 'show'])->whereNumber('id');
@@ -59,9 +77,12 @@ $routes = function () {
     });
     Route::post('payments/midtrans/notification', MidtransNotificationController::class)->middleware('throttle:120,1,midtrans');
     Route::post('payments/webhook', PaymentWebhookController::class)->middleware('throttle:120,1,payment-webhook');
+    // Asisten suara AI chatbot (mendukung tamu & user login via Sanctum token opsional).
+    Route::post('voice-assistant/chat', [VoiceAssistantController::class, 'chat'])->middleware('throttle:30,1,voice-assistant');
 
     Route::middleware(['auth:sanctum', RestrictDeviceTokens::class, 'log.activity'])->group(function () {
 
+        // ------------------------------------------------------------ Auth & profil
         Route::post('logout', [AuthController::class, 'logout']);
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::post('auth/refresh', [AuthController::class, 'refresh']);
@@ -73,12 +94,14 @@ $routes = function () {
         Route::put('me/password', [UserController::class, 'changePassword']);
         Route::put('users/me/password', [UserController::class, 'changePassword']);
 
+        // ------------------------------------------------------------ Dashboard
         Route::middleware('permission:view_data')->group(function () {
             Route::get('dashboard', [DashboardController::class, 'index']);
             Route::get('dashboard/stats', [DashboardController::class, 'stats']);
             Route::get('dashboard/charts', [DashboardController::class, 'charts']);
         });
 
+        // ------------------------------------------------------------ Users
         Route::middleware('permission:manage_users')->group(function () {
             Route::get('users', [UserController::class, 'index']);
             Route::post('users', [UserController::class, 'store']);
@@ -90,6 +113,7 @@ $routes = function () {
             Route::get('users/{id}/tokens', [UserController::class, 'tokens']);
             Route::delete('users/{id}/tokens/{tokenId}', [UserController::class, 'revokeToken']);
 
+            // Galeri wajah staf (data biometrik, khusus pengelola user)
             Route::get('staff-faces', [StaffFaceController::class, 'index']);
             Route::post('staff-faces', [StaffFaceController::class, 'store']);
             Route::delete('staff-faces', [StaffFaceController::class, 'destroyByName']);
@@ -100,6 +124,7 @@ $routes = function () {
             Route::get('activity-logs/{id}', [ActivityLogController::class, 'show']);
         });
 
+        // ------------------------------------------------------------ Roles & permissions
         Route::middleware('permission:manage_roles')->group(function () {
             Route::get('roles', [RoleController::class, 'index']);
             Route::post('roles', [RoleController::class, 'store']);
@@ -115,6 +140,7 @@ $routes = function () {
             Route::get('permissions/{id}', [PermissionController::class, 'show']);
         });
 
+        // ------------------------------------------------------------ Master data (baca)
         Route::middleware('permission:view_data')->group(function () {
             Route::get('species', [SpeciesController::class, 'index']);
             Route::get('species/{id}', [SpeciesController::class, 'show']);
@@ -162,6 +188,7 @@ $routes = function () {
             Route::get('weather-data/{id}', [WeatherDataController::class, 'show']);
         });
 
+        // ------------------------------------------------------------ Master data (kelola)
         Route::middleware('permission:manage_master_data')->group(function () {
             Route::post('species', [SpeciesController::class, 'store']);
             Route::put('species/{id}', [SpeciesController::class, 'update']);
@@ -194,6 +221,7 @@ $routes = function () {
             Route::delete('geo-zones/{id}', [GeoZoneController::class, 'destroy']);
         });
 
+        // ------------------------------------------------------------ Data lapangan & ingest perangkat
         Route::middleware('permission:create_data')->group(function () {
             foreach (['devices', 'tracking-devices'] as $prefix) {
                 Route::patch("{$prefix}/{id}/telemetry", [TrackingDeviceController::class, 'telemetry']);
@@ -222,6 +250,7 @@ $routes = function () {
             }
         });
 
+        // sync-status khusus admin: dicek lewat permission (delete_data hanya dimiliki admin), bukan nama role.
         Route::middleware('permission:delete_data')->group(function () {
             foreach (['incidents', 'incident-reports'] as $prefix) {
                 Route::patch("{$prefix}/{id}/sync-status", [IncidentReportController::class, 'updateSyncStatus']);
@@ -236,6 +265,7 @@ $routes = function () {
             Route::delete('media-uploads/{id}', [AiPredictionController::class, 'destroyMedia']);
         });
 
+        // ------------------------------------------------------------ Notifikasi (milik sendiri)
         Route::get('notifications', [NotificationController::class, 'index']);
         Route::get('notifications/unread-count', [NotificationController::class, 'unreadCount']);
         Route::patch('notifications/read-all', [NotificationController::class, 'markAllAsRead']);
@@ -244,6 +274,7 @@ $routes = function () {
         Route::patch('notifications/{id}/read', [NotificationController::class, 'markAsRead']);
         Route::delete('notifications/{id}', [NotificationController::class, 'destroy']);
 
+        // ------------------------------------------------------------ AI
         Route::middleware('permission:view_data')->group(function () {
             Route::get('ai-predictions', [AiPredictionController::class, 'index']);
             Route::get('ai-predictions/pending-verification', [AiPredictionController::class, 'pendingVerification']);
@@ -273,6 +304,7 @@ $routes = function () {
             Route::post('ai-predictions/{id}/retry', [AiPredictionController::class, 'retry']);
         });
 
+        // ------------------------------------------------------------ Laporan agregat
         Route::middleware('permission:view_reports')->group(function () {
             Route::get('aggregate-reports', [AggregateReportController::class, 'index']);
             Route::post('aggregate-reports/generate', [AggregateReportController::class, 'generate']);
@@ -281,6 +313,7 @@ $routes = function () {
         });
         Route::delete('aggregate-reports/{id}', [AggregateReportController::class, 'destroy'])->middleware('permission:delete_data');
 
+        // ------------------------------------------------------------ Ekspor
         Route::middleware('permission:export_data')->prefix('export')->group(function () {
             Route::get('gps/csv', [ExportController::class, 'gpsCsv']);
             Route::get('gps/geojson', [ExportController::class, 'gpsGeoJson']);
@@ -300,6 +333,7 @@ $routes = function () {
             Route::get('activity-logs/csv', [ExportController::class, 'activityLogsCsv']);
         });
 
+        // ------------------------------------------------------------ Wisata: pengunjung
         Route::post('tourism/routes/{slug}/emergency-alert', [TourismCatalogController::class, 'sendEmergencyAlert'])
             ->where('slug', '[a-z0-9-]+')
             ->middleware('throttle:5,1,trail-emergency');
@@ -315,11 +349,13 @@ $routes = function () {
             Route::post('bookings/{code}/review', [VisitorBookingController::class, 'review'])->middleware('throttle:10,1,visitor-review');
         });
 
+        // ------------------------------------------------------------ Wisata: check-in tiket
         Route::middleware('permission:validate_tickets')->prefix('tourism/check-in')->group(function () {
             Route::post('/', [TicketCheckInController::class, 'checkIn'])->middleware('throttle:60,1,ticket-check-in');
             Route::get('today', [TicketCheckInController::class, 'today']);
         });
 
+        // ------------------------------------------------------------ Wisata: POS loket (walk-in)
         Route::middleware('permission:sell_tickets')->prefix('pos')->group(function () {
             Route::get('session', [PosController::class, 'current']);
             Route::post('session/open', [PosController::class, 'open'])->middleware('throttle:10,1,pos-session');
@@ -333,6 +369,7 @@ $routes = function () {
         });
         Route::middleware('permission:manage_tourism')->get('pos/report', [PosController::class, 'dailyReport']);
 
+        // ------------------------------------------------------------ Wisata: pengelolaan
         Route::middleware('permission:manage_tourism')->prefix('tourism/admin')->group(function () {
             Route::get('routes', [TourismAdminController::class, 'routes']);
             Route::post('routes', [TourismAdminController::class, 'storeRoute']);

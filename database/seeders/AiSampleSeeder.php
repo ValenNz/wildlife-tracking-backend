@@ -10,6 +10,7 @@ use App\Models\TrackingDevice;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
+/** Contoh hasil AI (tanpa memanggil API) untuk demo halaman AI di frontend. */
 class AiSampleSeeder extends Seeder
 {
     public function run(): void

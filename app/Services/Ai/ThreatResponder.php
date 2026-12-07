@@ -8,6 +8,10 @@ use App\Models\AiPrediction;
 use App\Models\IncidentReport;
 use App\Services\NotificationService;
 
+/**
+ * Menindaklanjuti hasil AI: membuat laporan insiden otomatis dan
+ * mengirim notifikasi ke petugas bila ada ancaman atau satwa bermasalah.
+ */
 class ThreatResponder
 {
     public function __construct(private NotificationService $notifier) {}
@@ -107,6 +111,7 @@ class ThreatResponder
         }
 
         $flags = $prediction->raw_response['human_activity'] ?? [];
+        // Video: insiden dari trek suaranya (tembakan -> perburuan, gergaji -> perambahan, ...).
         $soundIncident = $prediction->sound_category
             ? (AnalysisVocabulary::SOUND_CATEGORIES[$prediction->sound_category]['incident'] ?? null)
             : null;

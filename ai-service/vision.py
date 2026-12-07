@@ -1,3 +1,10 @@
+"""Deteksi + identifikasi spesies kamera jebak dengan SpeciesNet (Google, Apache-2.0).
+
+SpeciesNet = MegaDetector v5a (deteksi satwa/manusia/kendaraan) + classifier ~2.500 label spesies,
+dengan filter geografis (geofence) per negara. Model diunduh otomatis dari Kaggle resmi Google
+pada pemakaian pertama (lihat download_model.py).
+"""
+
 from __future__ import annotations
 
 import os
@@ -11,13 +18,16 @@ RANK_PRIORITY = {"species": 5, "genus": 4, "family": 3, "order": 2, "class": 1}
 
 
 def species_rank_key(species: dict, detection_confidence: float = 1.0) -> tuple:
+    """Urutkan hasil: takson paling spesifik dulu (spesies > genus > famili > ordo), lalu skor."""
     return (RANK_PRIORITY.get(species.get("rank"), 0), species.get("score", 0) * detection_confidence)
 
 
+# Label yang bukan nama takson (tidak dipakai sebagai spesies).
 NON_TAXA = {"blank", "animal", "no cv result", "human", "vehicle", "mammal", "bird"}
 
 
 def parse_taxon(label: str) -> dict:
+    """'uuid;class;order;family;genus;species;common name' -> dict takson."""
     parts = label.split(";")
     if len(parts) < 7:
         return {"common_name": label or None, "scientific_name": None, "rank": None, "genus": None, "family": None}
@@ -38,7 +48,7 @@ def parse_taxon(label: str) -> dict:
 
 class VisionModel:
     def __init__(self, model_name: str = DEFAULT_MODEL):
-        from speciesnet import SpeciesNet
+        from speciesnet import SpeciesNet  # impor berat, dimuat saat dibutuhkan
 
         self.model_name = model_name
         self.model = SpeciesNet(model_name, components="all", geofence=True)
@@ -58,9 +68,10 @@ class VisionModel:
         for d in raw.get("detections", []):
             if d["conf"] < DETECTION_THRESHOLD:
                 continue
+            # Detektor SpeciesNet memberi label "human"; kontrak layanan ini (dan Laravel) memakai "person".
             category = "person" if d["label"] == "human" else d["label"]
             item = {"category": category, "confidence": round(float(d["conf"]), 4),
-                    "bbox": [round(float(v), 4) for v in d["bbox"]]}
+                    "bbox": [round(float(v), 4) for v in d["bbox"]]}  # [x, y, lebar, tinggi] relatif 0-1
             pc = d.get("processed_classification") or {}
             if d["label"] == "animal" and pc.get("class"):
                 taxon = parse_taxon(pc["class"])

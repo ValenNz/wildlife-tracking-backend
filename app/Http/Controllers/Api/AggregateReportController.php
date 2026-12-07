@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
+/** Laporan agregat dihasilkan sistem (generate) — tidak diedit manual. */
 class AggregateReportController extends ApiController
 {
     private const DISK = 'local';
@@ -91,6 +92,7 @@ class AggregateReportController extends ApiController
         return $this->success(null, 'Laporan dihapus');
     }
 
+    /** Periode default: kemarin (daily), 7 hari terakhir (weekly), bulan lalu (monthly). */
     private function period(string $type, ?string $start, ?string $end): array
     {
         if ($start) {

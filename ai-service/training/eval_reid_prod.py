@@ -1,3 +1,4 @@
+"""Re-ID memakai kelas ReidModel produksi (ai-service/reid.py) pada ATRW."""
 import csv, sys, random, collections, time, numpy as np, os
 sys.path.insert(0, sys.argv[1]); os.environ.setdefault("HF_HOME", sys.argv[1] + "/models/huggingface")
 from PIL import Image

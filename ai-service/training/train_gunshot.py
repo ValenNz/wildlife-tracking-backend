@@ -1,3 +1,4 @@
+# Latih detektor tembakan biner (pita 0-4 kHz). Argumen: vn_nb.npz esc_nb.npz lund_nb.npz out.npz [C].
 import sys, re, collections, numpy as np, warnings; warnings.filterwarnings("ignore")
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler

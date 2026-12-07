@@ -1,3 +1,12 @@
+# Setup + perbaikan ai-service sekali jalan (Windows).
+# Membuat .venv (Python 3.12), memasang paket yang kurang, mengunduh model yang belum ada,
+# lalu memastikan keempat model (audio, vision, reid, faces) benar-benar bisa dimuat.
+#
+# Pemakaian (dari root repo):   powershell -ExecutionPolicy Bypass -File scripts\setup-ai-service.ps1
+# Aman dijalankan berulang: yang sudah terpasang/terunduh dilewati.
+
+# 'Continue': di Windows PowerShell 5.1, 'Stop' membuat teks stderr dari python/pip menjadi error fatal.
+# Keberhasilan tiap langkah dicek lewat $LASTEXITCODE.
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 $svc = Join-Path $root 'ai-service'
@@ -21,6 +30,7 @@ if (-not (Test-Path $py)) {
 $ver = (& $py -c "import sys;print('%d.%d' % sys.version_info[:2])").Trim()
 if ($ver -ne '3.12') { Fail ".venv memakai Python $ver, bukan 3.12. Hapus folder ai-service\.venv lalu jalankan skrip ini lagi." }
 
+# Sisa instalasi yang terputus (folder berawalan '~' di site-packages) aman dihapus.
 $site = Join-Path $svc '.venv\Lib\site-packages'
 Get-ChildItem $site -Filter '~*' -Directory -ErrorAction SilentlyContinue | ForEach-Object {
     Write-Host "Menghapus sisa instalasi terputus: $($_.Name)" -ForegroundColor Yellow
@@ -41,6 +51,8 @@ if (-not (PyOk 'import torch')) {
 if ($LASTEXITCODE -ne 0) { Fail 'pip install -r requirements.txt gagal (lihat pesan pip di atas).' }
 
 if (-not (PyOk 'import reverse_geocoder')) {
+    # Di Windows, build reverse_geocoder 1.5.1 dari sdist (package_dir './reverse_geocoder') menghasilkan wheel
+    # tanpa folder modul. Modulnya Python murni, jadi disalin langsung dari sdist resmi PyPI (checksum diverifikasi).
     Write-Host '[!] reverse_geocoder gagal di-import. Memasang modulnya dari sdist resmi PyPI...' -ForegroundColor Yellow
     $rgUrl = 'https://files.pythonhosted.org/packages/0b/0f/b7d5d4b36553731f11983e19e1813a1059ad0732c5162c01b3220c927d31/reverse_geocoder-1.5.1.tar.gz'
     $rgSha = '2a2e781b5f69376d922b78fe8978f1350c84fce0ddb07e02c834ecf98b57c75c'

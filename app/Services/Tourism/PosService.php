@@ -13,10 +13,22 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
+/**
+ * POS loket wisata (penjualan walk-in).
+ *
+ * Aturan:
+ *  - Kasir wajib membuka sesi kas (modal awal) sebelum menjual; satu kasir hanya boleh punya satu sesi terbuka.
+ *  - Harga dihitung server (PricingService) sama persis dengan pemesanan online; kasir tidak bisa mengetik harga.
+ *  - Kuota shift dikunci (lockForUpdate) sehingga penjualan loket dan online tidak bisa melebihi kapasitas.
+ *  - Transaksi langsung lunas; tiket QR terbit seketika (token HMAC yang sama dengan tiket online).
+ *  - Void hanya oleh kasir yang sama, di sesi yang masih terbuka, dengan alasan tercatat; kas yang diharapkan ikut terkoreksi.
+ *  - Tutup sesi: sistem menghitung kas seharusnya; selisih dengan hitungan fisik dicatat (tidak bisa diubah sesudahnya).
+ */
 class PosService
 {
     public const METHODS = ['cash', 'qris', 'edc'];
 
+    /** Penjualan untuk shift yang sudah mulai masih diterima sampai sekian menit (rombongan menyusul). */
     public const LATE_SALE_MINUTES = 30;
 
     public function __construct(private BookingService $bookings, private PricingService $pricing) {}
@@ -24,6 +36,7 @@ class PosService
     public function openSession(User $cashier, string $counter, int $openingCash): PosSession
     {
         return DB::transaction(function () use ($cashier, $counter, $openingCash) {
+            // Kunci baris user agar dua klik "buka sesi" bersamaan tidak menghasilkan dua sesi.
             User::whereKey($cashier->user_id)->lockForUpdate()->first();
             if ($this->currentSession($cashier)) {
                 throw new ConflictHttpException('Masih ada sesi kas yang terbuka. Tutup sesi tersebut terlebih dahulu.');
@@ -43,6 +56,12 @@ class PosService
         return PosSession::where('cashier_id', $cashier->user_id)->whereNull('closed_at')->latest('session_id')->first();
     }
 
+    /**
+     * @param  array{route_id: int, shift_id: int, wni_count?: int, wna_count?: int, student_count?: int, drone_count?: int,
+     *   contact_name: string, contact_phone?: ?string, emergency_contact?: ?string, notes?: ?string,
+     *   participants?: array<int, array{full_name: string, visitor_type: string, age?: ?int}>,
+     *   payment_method: string, received_amount?: ?int, external_reference?: ?string, check_in_now?: bool}  $data
+     */
     public function sell(User $cashier, array $data): Booking
     {
         return DB::transaction(function () use ($cashier, $data) {
@@ -51,6 +70,7 @@ class PosService
                 throw new ConflictHttpException('Buka sesi kas terlebih dahulu sebelum menjual tiket.');
             }
 
+            /** @var GuideShift $shift */
             $shift = GuideShift::whereKey($data['shift_id'])->lockForUpdate()->firstOrFail();
             $route = TourRoute::whereKey($data['route_id'])->where('is_active', true)->firstOrFail();
             if ($shift->route_id !== $route->route_id || $shift->status !== 'scheduled') {
@@ -72,6 +92,7 @@ class PosService
             $drones = (int) ($data['drone_count'] ?? 0);
             $count = $wni + $wna + $students;
 
+            // Di loket nama peserta boleh dilengkapi belakangan: yang kosong diisi label urut.
             $participants = $this->participants($data, $wni, $wna, $students);
             $this->bookings->assertParticipants($route, $participants, $wni, $wna, $students);
 
@@ -146,6 +167,7 @@ class PosService
         });
     }
 
+    /** Batalkan transaksi salah input; hanya kasir yang sama dan selama sesinya masih terbuka. */
     public function void(Booking $sale, User $cashier, string $reason): Booking
     {
         return DB::transaction(function () use ($sale, $cashier, $reason) {
@@ -194,6 +216,7 @@ class PosService
         });
     }
 
+    /** Modal awal + total tunai yang masih sah (transaksi void tidak dihitung karena uangnya dikembalikan). */
     public function expectedCash(PosSession $session): int
     {
         $cash = Payment::whereHas('booking', fn ($q) => $q->where('pos_session_id', $session->session_id))
@@ -202,6 +225,12 @@ class PosService
         return (int) $session->opening_cash + (int) $cash;
     }
 
+    /**
+     * Ringkasan penjualan (sesi kasir atau laporan harian).
+     * PNBP (tiket masuk/kegiatan) dipisah dari jasa pemandu karena PNBP wajib disetor ke kas negara.
+     *
+     * @param  Builder<Booking>  $bookings
+     */
     public function summarize($bookings): array
     {
         $rows = $bookings->with('payments')->get();
@@ -249,6 +278,7 @@ class PosService
         ];
     }
 
+    /** @return array<int, array{full_name: string, visitor_type: string, age: ?int}> */
     private function participants(array $data, int $wni, int $wna, int $students): array
     {
         $given = collect($data['participants'] ?? [])->groupBy('visitor_type');

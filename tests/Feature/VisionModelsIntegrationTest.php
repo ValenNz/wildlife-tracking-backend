@@ -13,6 +13,10 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
+/**
+ * Integrasi model visual terlatih di ai-service: SpeciesNet (MegaDetector + classifier spesies)
+ * dan re-identifikasi individu MegaDescriptor. Respons ai-service ditiru dengan bentuk aslinya.
+ */
 class VisionModelsIntegrationTest extends TestCase
 {
     private const SERVICE = 'http://ai-service.test';
@@ -35,6 +39,7 @@ class VisionModelsIntegrationTest extends TestCase
         $this->h = $this->loginAs('lapangan');
     }
 
+    /** Vektor satuan 768 dimensi; arah ditentukan $seed (embedding sama = individu sama). */
     private function vector(int $seed, float $noise = 0.0): array
     {
         mt_srand($seed);
@@ -155,6 +160,7 @@ class VisionModelsIntegrationTest extends TestCase
         $this->getJson("/api/animals/{$orn2->animal_id}/reference-photos", $admin)->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonMissingPath('data.0.vector');
 
+        // Foto baru yang mirip ORN-02 (vektor sama + sedikit noise). Http::fake baru menggantikan stub /embed di atas.
         Http::swap(new \Illuminate\Http\Client\Factory());
         $pongo = $this->taxon('bornean orangutan', 'Pongo pygmaeus', 'species', 0.9);
         $this->fakeAnalysis([['category' => 'animal', 'confidence' => 0.9, 'bbox' => [0, 0, 0.5, 0.5], 'species' => $pongo, 'embedding' => $this->vector(22, 0.15)]], $pongo);
@@ -270,6 +276,7 @@ class VisionModelsIntegrationTest extends TestCase
         $this->fakeAnalysis([['category' => 'animal', 'confidence' => 0.9, 'bbox' => [0, 0, 0.5, 0.5], 'species' => $sambar]], $sambar);
         config(['services.ffmpeg.path' => '/nonexistent/ffmpeg']);
 
+        // Header MP4 (ftyp) yang sah agar terdeteksi sebagai video/mp4; ffmpeg lokal sengaja tidak tersedia.
         $video = UploadedFile::fake()->createWithContent('clip.mp4', "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom" . str_repeat("\0", 2048));
         $res = $this->post('/api/ai/upload', ['file' => $video], $this->h)->assertCreated();
 
@@ -292,6 +299,7 @@ class VisionModelsIntegrationTest extends TestCase
 
     public function test_unrecognized_file_content_returns_validation_error_not_500(): void
     {
+        // Berkas sungguhan (bukan fake) agar tipe isi dideteksi dari kontennya, bukan dari ekstensi.
         $path = tempnam(sys_get_temp_dir(), 'bad') . '.mp4';
         file_put_contents($path, str_repeat("\0", 2048));
         $fake = new UploadedFile($path, 'clip.mp4', null, null, true);
@@ -299,5 +307,59 @@ class VisionModelsIntegrationTest extends TestCase
         $this->post('/api/ai/upload', ['file' => $fake], $this->h)
             ->assertStatus(422)
             ->assertJsonValidationErrors('file');
+    }
+
+    public function test_unknown_speciesnet_result_uses_groq_description_to_resolve_species(): void
+    {
+        config(['services.groq.key' => 'test-groq-key']);
+
+        Http::fake([
+            self::SERVICE . '/analyze-image' => Http::response([
+                'detections' => [
+                    ['category' => 'animal', 'confidence' => 0.591, 'bbox' => [0.05, 0.2, 0.85, 0.6], 'species' => null],
+                ],
+                'animal_count' => 1,
+                'person_count' => 1,
+                'vehicle_count' => 0,
+                'top_species' => null,
+                'model' => 'speciesnet-v4.0.3a',
+                'embedding_model' => 'MegaDescriptor-T-224',
+            ]),
+            'https://api.groq.com/*' => Http::response([
+                'choices' => [[
+                    'message' => [
+                        'content' => json_encode([
+                            'animal_detected' => true,
+                            'species_common_name' => null,
+                            'species_scientific_name' => null,
+                            'confidence' => 0.86,
+                            'individual_count' => 1,
+                            'physical_condition' => 'unknown',
+                            'condition_notes' => 'Satwa terlihat berbaring di atas meja pemeriksaan medis.',
+                            'behavior' => 'resting',
+                            'behavior_notes' => 'Sedang dalam penanganan medis oleh petugas.',
+                            'distinctive_features' => null,
+                            'human_activity' => [
+                                'humans_present' => true,
+                                'weapons' => false,
+                                'traps_or_snares' => false,
+                                'logging' => false,
+                                'vehicles' => false,
+                                'fire_or_smoke' => false,
+                                'notes' => 'Petugas medis',
+                            ],
+                            'objects' => [],
+                            'summary' => 'Foto menunjukkan seekor Harimau Sumatra yang sedang berbaring di atas meja pemeriksaan medis.',
+                        ]),
+                    ],
+                ]],
+            ]),
+        ]);
+
+        $this->post("/api/devices/{$this->camera()->device_id}/captures", ['file' => $this->photo()], $this->h)
+            ->assertCreated()
+            ->assertJsonPath('data.prediction.processing_status', 'completed')
+            ->assertJsonPath('data.prediction.predictedSpecies.scientific_name', 'Panthera tigris sumatrae')
+            ->assertJsonPath('data.prediction.detected_label', 'Harimau Sumatra');
     }
 }

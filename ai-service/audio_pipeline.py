@@ -1,3 +1,5 @@
+"""Pipeline klasifikasi suara: YAMNet (pita penuh & pita 0-4 kHz) + classifier terlatih + aturan zero-shot."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -36,6 +38,7 @@ def classify(model, heads: AudioHeads, path: str, max_seconds: float = 600.0) ->
         category = max(p_cat, key=p_cat.get)
         confidence = p_cat[category]
         source = "category_head"
+        # Pohon tumbang/kayu patah tidak ada di data latih: pakai aturan zero-shot YAMNet bila cukup yakin.
         if category == "environment" and zero_shot["category"] == "tree_falling":
             category, confidence, source = "tree_falling", zero_shot["confidence"], "zero_shot"
         elif confidence < MIN_CATEGORY_CONFIDENCE:

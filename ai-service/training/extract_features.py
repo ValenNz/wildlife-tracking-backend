@@ -1,3 +1,5 @@
+"""Ekstrak skor YAMNet (maks per kelas) + embedding (mean & max) untuk setiap berkas audio.
+python extract_features.py <repo/ai-service> <out.npz> <label>=<glob> [...]"""
 import glob, sys, time
 import numpy as np
 sys.path.insert(0, sys.argv[1])

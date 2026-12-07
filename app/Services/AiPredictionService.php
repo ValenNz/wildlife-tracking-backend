@@ -20,6 +20,13 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 
+/**
+ * Orkestrasi pipeline AI:
+ *   media (kamera / audio / unggahan petugas)
+ *     -> analisis (vision: spesies, kondisi fisik, perilaku, ancaman | audio: jenis suara)
+ *     -> identifikasi individu satwa (lokasi perangkat + GPS + zona + ciri fisik)
+ *     -> respon ancaman (insiden otomatis + notifikasi).
+ */
 class AiPredictionService
 {
     public const DISK = 'local';
@@ -36,6 +43,7 @@ class AiPredictionService
     public static function mediaTypeFromMime(?string $mime): ?string
     {
         return match (true) {
+            // Beberapa kamera menghasilkan MP4/OGG yang dikenali finfo sebagai application/*.
             in_array($mime, ['application/mp4', 'application/x-matroska'], true) => 'video',
             in_array($mime, ['application/ogg', 'application/x-flac'], true) => 'audio',
             str_starts_with((string) $mime, 'image/') => 'image',
@@ -45,6 +53,10 @@ class AiPredictionService
         };
     }
 
+    /**
+     * Simpan berkas ke private storage + metadata. Lokasi diambil dari input,
+     * atau dari titik pemasangan perangkat kamera/audio.
+     */
     public function storeMedia(UploadedFile $file, array $attrs): AiMediaUpload
     {
         $mime = $file->getMimeType();
@@ -90,6 +102,11 @@ class AiPredictionService
         return (bool) config('services.ai.queue', false);
     }
 
+    /**
+     * Titik masuk semua analisis. AI_QUEUE=false: dianalisis langsung (perilaku lama).
+     * AI_QUEUE=true: prediksi berstatus `queued` dikembalikan segera, analisis berjalan
+     * di worker (`php artisan queue:work --queue=ai,default`), frontend polling GET /ai-predictions/{id}.
+     */
     public function analyze(AiMediaUpload $media, ?AiPrediction $existing = null): AiPrediction
     {
         if (! self::queueEnabled()) {
@@ -117,6 +134,7 @@ class AiPredictionService
         return $prediction->fresh(['media', 'predictedSpecies', 'predictedAnimal', 'verifiedSpecies', 'verifier']);
     }
 
+    /** Jalankan analisis untuk media. Selalu mengembalikan prediksi (status failed bila gagal). */
     public function process(AiMediaUpload $media, ?AiPrediction $existing = null): AiPrediction
     {
         $media->loadMissing(['zone', 'device']);
@@ -136,6 +154,7 @@ class AiPredictionService
                     $tempFrame = $this->extractVideoFrame($path);
                     $path = $tempFrame;
                 } catch (RuntimeException $e) {
+                    // ai-service punya ffmpeg sendiri: video tetap dianalisis model terlatih, hanya Groq yang dilewati.
                     if (! app(\App\Services\Ai\WildlifeVisionClient::class)->isConfigured()) {
                         throw $e;
                     }
@@ -192,6 +211,8 @@ class AiPredictionService
 
         $flags = $r['human_activity'];
 
+        // Wajah: staf terdaftar vs tidak dikenal. Keberadaan manusia = orang terdeteksi yang bukan staf
+        // atau wajah tidak dikenal (MegaDetector tidak selalu menandai foto close-up wajah sebagai orang).
         $faces = $this->faces->match($r['faces'] ?? []);
         $staffNames = collect($faces)->where('status', 'staff')->pluck('name')->unique()->values();
         $unknownFaces = collect($faces)->where('status', '!=', 'staff')
@@ -200,6 +221,7 @@ class AiPredictionService
         $flags['staff_present'] = $staffNames->isNotEmpty();
         $flags['humans_present'] = $unknownFaces > 0 || $personCount > $staffNames->count();
 
+        // Video: trek suaranya juga dianalisis (tembakan, gergaji, dll.).
         $audio = is_array($r['audio'] ?? null) ? $r['audio'] : null;
         $soundCategory = $audio ? AnalysisVocabulary::soundCategory($audio['category'] ?? $audio['label'] ?? null) : null;
         $soundThreat = $soundCategory ? AnalysisVocabulary::maxThreat(
@@ -274,6 +296,7 @@ class AiPredictionService
         return implode(' ', $parts);
     }
 
+    /** Simpan embedding deteksi utama; menjadi galeri individu setelah diverifikasi petugas. */
     private function storeEmbedding(AiPrediction $prediction, AiMediaUpload $media, ?array $embedding): void
     {
         AnimalEmbedding::where('prediction_id', $prediction->prediction_id)->where('source', 'detection')->delete();
@@ -320,6 +343,7 @@ class AiPredictionService
         ];
     }
 
+    /** Hormati unique(media_id, model_version): retry memperbarui baris yang sama. */
     private function save(AiMediaUpload $media, array $attributes, ?AiPrediction $existing): AiPrediction
     {
         $existing ??= AiPrediction::query()
@@ -327,6 +351,7 @@ class AiPredictionService
             ->where('model_version', $attributes['model_version'])
             ->first();
 
+        // Prediksi lama (antrean/retry) berganti model: jaga unique(media_id, model_version).
         if ($existing && $existing->model_version !== $attributes['model_version']) {
             $duplicate = AiPrediction::query()
                 ->where('media_id', $media->media_id)

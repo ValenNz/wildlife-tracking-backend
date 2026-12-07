@@ -5,6 +5,14 @@ namespace App\Support;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Validasi berkas model 3D binary glTF (.glb) sebelum disimpan.
+ *
+ * - Header wajib "glTF" versi 2 dan panjang yang dinyatakan = ukuran berkas (bukan berkas lain berekstensi .glb).
+ * - Chunk pertama harus JSON yang valid.
+ * - Semua buffer/gambar harus tertanam (tanpa URI eksternal) agar viewer tidak memuat sumber pihak ketiga
+ *   dan tidak membocorkan IP pengunjung.
+ */
 class GlbValidator
 {
     public const MAX_KB = 30720;

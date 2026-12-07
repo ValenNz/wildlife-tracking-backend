@@ -4,6 +4,11 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * Pengenalan wajah staf:
+ *  - staff_faces: galeri embedding wajah staf terdaftar (SFace 128 dimensi), satu baris per foto.
+ *  - ai_predictions: hasil wajah per media (staf / kemungkinan staf / tidak dikenal).
+ */
 return new class extends Migration
 {
     public function up(): void

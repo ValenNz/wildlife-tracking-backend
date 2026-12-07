@@ -16,6 +16,7 @@ class StaffFace extends Model
 
     protected $fillable = ['name', 'user_id', 'model', 'vector', 'bbox', 'detection_confidence', 'file_path', 'created_by'];
 
+    /** Vektor wajah (data biometrik) tidak pernah dikirim lewat API. */
     protected $hidden = ['vector'];
 
     protected function casts(): array

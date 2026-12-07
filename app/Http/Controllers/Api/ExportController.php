@@ -17,6 +17,10 @@ use App\Models\WeatherData;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/**
+ * Ekspor data ke CSV (UTF-8 BOM, aman dibuka di Excel) dan GeoJSON.
+ * Filter umum: start_date, end_date, plus filter spesifik per entitas.
+ */
 class ExportController extends ApiController
 {
     private const MAX_ROWS = 50000;
@@ -229,6 +233,7 @@ class ExportController extends ApiController
         return $this->csv("aggregate_report_{$id}", ['field', 'value'], $rows);
     }
 
+    // ------------------------------------------------------------ helpers
 
     private function gpsQuery(Request $request)
     {
@@ -279,6 +284,10 @@ class ExportController extends ApiController
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
+    /**
+     * Nilai sel CSV. Teks yang diawali = + - @ tab/CR diberi awalan ' agar
+     * Excel/Sheets tidak menjalankannya sebagai formula (CSV injection).
+     */
     public static function csvCell(mixed $v): mixed
     {
         if (is_bool($v)) {

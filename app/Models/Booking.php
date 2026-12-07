@@ -7,12 +7,14 @@ use Illuminate\Database\Eloquent\Model;
 
 class Booking extends Model
 {
+    /** Status yang memakai kuota shift (pemesanan belum kedaluwarsa atau sudah dibayar). */
     public const HOLDING_STATUSES = ['pending_payment', 'awaiting_verification', 'paid', 'checked_in', 'completed'];
 
     protected $table = 'bookings';
 
     protected $primaryKey = 'booking_id';
 
+    /** Kolom status, harga, dan token tidak pernah diisi langsung dari input pengguna. */
     protected $fillable = [
         'booking_code', 'user_id', 'channel', 'pos_session_id', 'sold_by', 'route_id', 'shift_id', 'visit_date', 'day_type', 'wni_count', 'wna_count',
         'student_count', 'drone_count', 'porter_count', 'participant_count', 'price_lines', 'total_amount', 'status', 'expires_at',
@@ -34,6 +36,7 @@ class Booking extends Model
         ];
     }
 
+    /** Pemesanan yang masih memegang kuota: belum dibayar tapi belum lewat batas, atau sudah dibayar. */
     public function scopeHoldingCapacity(Builder $query): Builder
     {
         return $query->whereIn('status', self::HOLDING_STATUSES)

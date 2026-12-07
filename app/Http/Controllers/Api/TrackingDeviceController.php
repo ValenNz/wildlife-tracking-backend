@@ -11,6 +11,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
+/**
+ * Tiga jenis perangkat: gps (kalung pada satwa), camera (kamera jebak), audio (perekam suara).
+ * Kamera & audio dipasang di titik tetap (latitude/longitude/zone_id).
+ */
 class TrackingDeviceController extends ApiController
 {
     public function __construct(private DeviceHealthService $health) {}
@@ -143,6 +147,7 @@ class TrackingDeviceController extends ApiController
         return $this->success($device->fresh(['animal', 'zone']), 'Status perangkat diperbarui');
     }
 
+    /** Heartbeat dari perangkat: baterai & sinyal. */
     public function telemetry(Request $request, int $id)
     {
         $device = TrackingDevice::findOrFail($id);
@@ -187,6 +192,7 @@ class TrackingDeviceController extends ApiController
         return $this->list($query->orderByDesc('recorded_at')->limit(min(5000, $request->integer('limit', 1000))));
     }
 
+    /** Riwayat level baterai terakhir (perangkat hanya menyimpan nilai terkini). */
     public function batteryHistory(int $id)
     {
         $device = TrackingDevice::findOrFail($id);
@@ -198,6 +204,7 @@ class TrackingDeviceController extends ApiController
         ]]);
     }
 
+    /** Media yang direkam oleh kamera / perekam audio ini beserta hasil AI-nya. */
     public function captures(int $id)
     {
         TrackingDevice::findOrFail($id);
@@ -208,6 +215,10 @@ class TrackingDeviceController extends ApiController
             ->orderByDesc('captured_at'));
     }
 
+    /**
+     * Endpoint ingest untuk kamera jebak / perekam audio: unggah rekaman,
+     * lalu langsung dianalisis AI dengan konteks lokasi perangkat.
+     */
     public function uploadCapture(Request $request, AiPredictionService $ai, int $id)
     {
         $device = TrackingDevice::findOrFail($id);

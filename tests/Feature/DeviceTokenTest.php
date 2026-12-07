@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\TrackingDevice;
 use Tests\TestCase;
 
+/** Token perangkat: tanpa timeout idle, hanya untuk data perangkatnya sendiri, bisa dicabut. */
 class DeviceTokenTest extends TestCase
 {
     protected function setUp(): void
@@ -38,12 +39,14 @@ class DeviceTokenTest extends TestCase
         $this->postJson('/api/gps-readings', $point($gps->device_id), $h)->assertCreated();
         $this->patchJson("/api/devices/{$gps->device_id}/telemetry", ['battery_level' => 80], $h)->assertOk();
 
+        // Data perangkat lain & endpoint baca ditolak.
         $this->postJson('/api/gps-readings', $point($other->device_id), $h)->assertForbidden();
         $this->patchJson("/api/devices/{$other->device_id}/telemetry", ['battery_level' => 80], $h)->assertForbidden();
         foreach (['/api/animals', '/api/gps-readings', '/api/me', '/api/users'] as $url) {
             $this->getJson($url, $h)->assertForbidden();
         }
 
+        // Tidak kedaluwarsa walau idle lebih dari 2 jam (token user biasa akan 401).
         $this->travel(3)->days();
         $this->patchJson("/api/devices/{$gps->device_id}/telemetry", ['battery_level' => 70], $h)->assertOk();
     }

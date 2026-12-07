@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
+/** Pengenalan wajah staf (SFace), audio pada video, dan rekap data AI. Respons ai-service ditiru sesuai bentuk aslinya. */
 class FaceRecognitionAndRecapTest extends TestCase
 {
     private const SERVICE = 'http://ai-service.test';
@@ -31,6 +32,7 @@ class FaceRecognitionAndRecapTest extends TestCase
         ]);
     }
 
+    /** Vektor satuan 128 dimensi; seed sama = orang sama. $mix mencampur arah seed lain (menurunkan kemiripan). */
     private function face(int $seed, int $mixSeed = 0, float $mix = 0.0): array
     {
         $gen = function (int $s) {
@@ -118,6 +120,7 @@ class FaceRecognitionAndRecapTest extends TestCase
     public function test_borderline_similarity_is_flagged_for_verification_not_trusted(): void
     {
         $this->enroll('Farrellino', 101);
+        // campuran sedang: kemiripan di antara 0,30 dan 0,40
         $probe = $this->face(101, 888, 0.66);
         $sim = array_sum(array_map(fn ($a, $b) => $a * $b, $probe, $this->face(101)));
         $this->assertTrue($sim >= 0.30 && $sim < 0.40, "kemiripan uji {$sim}");

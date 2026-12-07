@@ -6,6 +6,12 @@ use App\Models\Species;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
+/**
+ * Ensiklopedia satwa publik (pengunjung, peneliti, konservasionis): profil spesies + model 3D.
+ *
+ * Sengaja TIDAK memuat data individu satwa, lokasi GPS, zona, maupun jumlah individu terpantau
+ * (mencegah informasi dipakai pemburu). Sebaran hanya di tingkat wilayah (pulau/provinsi).
+ */
 class WildlifeCatalogController extends ApiController
 {
     public function index(Request $request)

@@ -10,6 +10,7 @@ use App\Models\TrackingDevice;
 use App\Models\User;
 use Tests\TestCase;
 
+/** Regresi untuk temuan audit keamanan & logika (lihat docs/DOKUMENTASI.md). */
 class SecurityAuditTest extends TestCase
 {
     protected function setUp(): void

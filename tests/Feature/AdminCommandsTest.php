@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\PersonalAccessToken;
 use Tests\TestCase;
 
+/** Perintah artisan keamanan: reset password bawaan, pemeriksaan keamanan, pembersih token idle. */
 class AdminCommandsTest extends TestCase
 {
     protected function setUp(): void

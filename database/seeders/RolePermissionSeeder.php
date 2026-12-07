@@ -6,6 +6,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use Illuminate\Database\Seeder;
 
+/** Sumber kebenaran role & permission (permission tidak dikelola lewat API). */
 class RolePermissionSeeder extends Seeder
 {
     public const PERMISSIONS = [

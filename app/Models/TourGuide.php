@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/** Profil publik pemandu. Kontak pribadi (telepon/email akun) tidak pernah dikirim ke pengunjung. */
 class TourGuide extends Model
 {
     protected $table = 'tour_guides';

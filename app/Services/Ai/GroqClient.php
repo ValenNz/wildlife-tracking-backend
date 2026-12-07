@@ -5,6 +5,11 @@ namespace App\Services\Ai;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
+/**
+ * Klien tipis untuk Groq (API kompatibel OpenAI).
+ * Tidak melempar exception saat dibuat walau API key kosong, sehingga endpoint
+ * non-AI tetap jalan; cek isConfigured() sebelum memanggil.
+ */
 class GroqClient
 {
     private string $baseUrl = 'https://api.groq.com/openai/v1';
@@ -29,17 +34,26 @@ class GroqClient
         return (string) config('services.groq.audio_model');
     }
 
-    public function chatJson(array $messages, ?string $model = null, int $maxTokens = 1200): array
+    /**
+     * Chat completion yang mengharapkan objek JSON.
+     *
+     * @return array{json: array, raw: string, model: string}
+     */
+    public function chatJson(array $messages, ?string $model = null, int $maxTokens = 1200, bool $strictJsonFormat = true): array
     {
         $model ??= $this->textModel();
 
-        $response = $this->http()->post("{$this->baseUrl}/chat/completions", [
+        $payload = [
             'model' => $model,
             'messages' => $messages,
             'temperature' => 0.1,
             'max_completion_tokens' => $maxTokens,
-            'response_format' => ['type' => 'json_object'],
-        ]);
+        ];
+        if ($strictJsonFormat) {
+            $payload['response_format'] = ['type' => 'json_object'];
+        }
+
+        $response = $this->http()->post("{$this->baseUrl}/chat/completions", $payload);
 
         if (! $response->successful()) {
             throw new RuntimeException('Groq API error (' . $response->status() . '): ' . mb_substr($response->body(), 0, 300));
@@ -66,6 +80,7 @@ class GroqClient
         return trim((string) $response->json('choices.0.message.content', ''));
     }
 
+    /** Pesan user berisi teks + gambar (base64 data URL). */
     public function imageMessage(string $prompt, string $imagePath): array
     {
         $mime = mime_content_type($imagePath) ?: 'image/jpeg';
@@ -81,6 +96,7 @@ class GroqClient
         ];
     }
 
+    /** Transkripsi audio (Whisper). Mengembalikan teks + segmen. */
     public function transcribe(string $audioPath): array
     {
         $response = $this->http(multipart: true)
@@ -128,6 +144,7 @@ class GroqClient
         }
     }
 
+    /** Ambil objek JSON dari teks model (toleran terhadap markdown fence / teks tambahan). */
     public static function decodeJsonObject(string $text): array
     {
         $text = trim($text);

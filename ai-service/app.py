@@ -1,3 +1,16 @@
+"""ai-service Wildlife Tracking: model AI terlatih, gratis, berjalan di CPU.
+
+  POST /classify-audio  suara lapangan   -> YAMNet + classifier terlatih (tembakan, gergaji, api, ...)
+  POST /analyze-image   foto kamera      -> SpeciesNet (MegaDetector + classifier spesies) [+ embedding re-ID]
+  POST /analyze-video   video kamera     -> beberapa frame dianalisis seperti foto lalu digabung
+  POST /embed           foto satwa       -> embedding MegaDescriptor untuk re-identifikasi individu
+  POST /embed-face      foto staf        -> embedding wajah SFace untuk galeri staf
+  (gambar & video juga mendeteksi wajah manusia; video juga mengklasifikasi trek suaranya)
+  GET  /health
+
+Jalankan: uvicorn app:app --host 127.0.0.1 --port 8001
+"""
+
 from __future__ import annotations
 
 import hmac
@@ -11,6 +24,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 MODEL_DIR = Path(os.getenv("AI_MODEL_DIR", BASE / "models"))
+# Semua unduhan model (Kaggle, Hugging Face, torch hub) disimpan di folder models/ proyek.
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
 os.environ.setdefault("KAGGLEHUB_CACHE", str(MODEL_DIR / "kaggle"))
 os.environ.setdefault("HF_HOME", str(MODEL_DIR / "huggingface"))
@@ -63,7 +77,7 @@ def _load(name: str):
 
                     _models[name] = FaceModel()
                 _errors[name] = None
-            except Exception as e:  # noqa: BLE001
+            except Exception as e:  # noqa: BLE001 - dilaporkan lewat /health
                 _errors[name] = f"{type(e).__name__}: {e}"
                 raise
     return _models[name]
@@ -127,6 +141,7 @@ def health():
             "reid": {"loaded": "reid" in _models, "model": getattr(_models.get("reid"), "version", None), "error": _errors["reid"]},
             "faces": {"loaded": "faces" in _models, "model": getattr(_models.get("faces"), "version", None), "error": _errors["faces"]},
         },
+        # kompatibel dengan versi lama
         "model": AUDIO_MODEL_NAME,
     }
 
@@ -171,26 +186,28 @@ def _analyze_image_file(path: Path, country: str | None, embed: bool) -> dict:
 
 
 def _faces_in(path: Path) -> list[dict]:
+    """Wajah manusia + embedding SFace (dicocokkan dengan galeri staf oleh backend). Gagal -> daftar kosong."""
     try:
         from faces import read_image
 
         found = _require("faces").analyze(read_image(str(path)))
     except HTTPException:
         return []
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - wajah bersifat tambahan, jangan gagalkan analisis satwa
         return []
     return [{"bbox": f["bbox"], "confidence": f["confidence"], "embedding": [round(float(x), 6) for x in f["embedding"]]}
             for f in found[:int(os.getenv("AI_FACE_MAX_PER_IMAGE", "10"))]]
 
 
 def _audio_track(path: Path) -> dict | None:
+    """Klasifikasi trek suara video dengan pipeline suara terlatih. Video tanpa suara -> None."""
     try:
         yam, heads, lock = _require("audio")
         with lock:
             return {**audio_pipeline.classify(yam, heads, str(path), MAX_SECONDS), "model": AUDIO_MODEL_NAME}
     except HTTPException:
         return None
-    except ValueError:
+    except ValueError:  # tidak ada trek suara / tidak terbaca
         return None
 
 
@@ -250,6 +267,7 @@ async def analyze_video(file: UploadFile = File(...), country: str | None = Form
 
 @app.post("/embed", dependencies=[Depends(check_token)])
 async def embed(file: UploadFile = File(...), country: str | None = Form(default=None)):
+    """Embedding untuk foto referensi individu: satwa terbesar yang terdeteksi, atau seluruh foto bila tidak ada deteksi."""
     started = time.perf_counter()
     with tempfile.TemporaryDirectory() as tmp:
         path = await _save_upload(file, tmp)
@@ -273,6 +291,7 @@ async def embed(file: UploadFile = File(...), country: str | None = Form(default
 
 @app.post("/embed-face", dependencies=[Depends(check_token)])
 async def embed_face(file: UploadFile = File(...)):
+    """Embedding wajah terbesar di foto (pendaftaran wajah staf)."""
     started = time.perf_counter()
     with tempfile.TemporaryDirectory() as tmp:
         path = await _save_upload(file, tmp)

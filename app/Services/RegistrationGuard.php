@@ -6,6 +6,15 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * CAPTCHA sederhana tanpa layanan pihak ketiga untuk pendaftaran publik.
+ *
+ * - Soal hitungan ditandatangani HMAC (APP_KEY): tidak bisa diubah/dipalsukan klien, tanpa penyimpanan server.
+ * - Berlaku 10 menit, sekali pakai (nonce dicatat di cache), dan tidak boleh dijawab < N detik setelah diterbitkan
+ *   (bot mengisi formulir seketika).
+ * - Dipadukan dengan honeypot "website" (harus kosong) dan rate limit route.
+ * Bukan pengganti CAPTCHA komersial untuk serangan tertarget; cukup untuk spam otomatis umum.
+ */
 class RegistrationGuard
 {
     private const TTL_SECONDS = 600;
@@ -15,6 +24,7 @@ class RegistrationGuard
         return (bool) config('services.registration.captcha', true);
     }
 
+    /** @return array{challenge_token: string, question: string, expires_in: int} */
     public static function issue(): array
     {
         $a = random_int(2, 15);
@@ -62,6 +72,7 @@ class RegistrationGuard
             $fail('Jawaban soal keamanan salah.');
         }
 
+        // Sekali pakai: token yang sama tidak bisa dipakai untuk mendaftar berkali-kali.
         if (! Cache::add('registration_captcha:'.$data['nonce'], 1, self::TTL_SECONDS)) {
             $fail('Soal keamanan sudah dipakai. Muat ulang soal.');
         }

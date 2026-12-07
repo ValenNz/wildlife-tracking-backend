@@ -6,6 +6,11 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
+/**
+ * Client ai-service untuk model visual terlatih:
+ *  - SpeciesNet (MegaDetector v5a + classifier spesies Google) untuk deteksi & spesies,
+ *  - MegaDescriptor untuk embedding re-identifikasi individu.
+ */
 class WildlifeVisionClient
 {
     public function isConfigured(): bool
@@ -23,11 +28,13 @@ class WildlifeVisionClient
         return $this->post('/analyze-video', $path, ['embed' => $embed ? '1' : '0']);
     }
 
+    /** Embedding satwa terbesar di foto (foto referensi individu). */
     public function embed(string $path): array
     {
         return $this->post('/embed', $path);
     }
 
+    /** Embedding wajah terbesar di foto (pendaftaran wajah staf). */
     public function embedFace(string $path): array
     {
         return $this->post('/embed-face', $path);

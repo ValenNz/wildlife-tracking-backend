@@ -1,3 +1,13 @@
+"""Classifier suara terlatih di atas embedding YAMNet (lihat training/README.md untuk data & hasil uji).
+
+- gunshot_head.npz : detektor tembakan biner, input pita 0-4 kHz (rekaman 8/16 kHz diperlakukan sama).
+  Dilatih pada tembakan dari hutan Vietnam, Belize, dan Afrika Selatan (10-350 m) + negatif beragam.
+- category_head.npz: classifier 8 kategori (chainsaw, fire, engine, vehicle, dog_bark, human_voice,
+  animal_call, environment), input pita penuh.
+
+Fitur untuk keduanya: [mean embedding (1024), max embedding (1024), max skor kelas AudioSet (521)].
+"""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -6,8 +16,14 @@ import numpy as np
 
 HEADS_DIR = Path(__file__).resolve().parent / "heads"
 
+# Bila classifier kategori yakin >= nilai ini bahwa suara adalah suara manusia (tepuk tangan, langkah, batuk),
+# detektor tembakan tidak dipakai. Dipilih pada data validasi (lihat training/README.md).
 HUMAN_VOICE_VETO = 0.5
+# Aturan zero-shot YAMNet untuk tembakan (kelas Gunshot/Explosion) hanya dipakai bila classifier kategori
+# tidak yakin >= nilai ini bahwa suara adalah suara alam (mencegah petir terbaca tembakan).
 ENVIRONMENT_VETO = 0.7
+# Bila veto suara manusia aktif tetapi detektor tembakan sangat yakin, hasil ditandai "kemungkinan tembakan"
+# (tembakan beruntun mirip tepuk tangan bagi model; tidak ada data latih tembakan beruntun).
 POSSIBLE_GUNSHOT = 0.9
 
 

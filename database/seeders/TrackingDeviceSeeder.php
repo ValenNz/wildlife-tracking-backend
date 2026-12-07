@@ -14,6 +14,7 @@ class TrackingDeviceSeeder extends Seeder
         $animals = Animal::pluck('animal_id', 'name_animal');
         $zones = GeoZone::pluck('zone_id', 'zone_name');
 
+        // Kalung GPS
         foreach ([
             ['GPS-0001', 'ORN-01', 'Lotek Iridium TrackLite', '2026-01-21', 87, 4, 'normal'],
             ['GPS-0002', 'HRM-01', 'Lotek GPS-Plus', '2026-08-22', 53, 3, 'normal'],
@@ -29,6 +30,7 @@ class TrackingDeviceSeeder extends Seeder
             ]);
         }
 
+        // Kamera jebak & perekam audio (dipasang di titik tetap)
         foreach ([
             ['CAM-0001', 'camera', 'Browning Recon Force Elite', 'Zona Konservasi Utara', 3.6700, 98.1600],
             ['CAM-0002', 'camera', 'Bushnell CORE DS-4K', 'Zona Perkebunan Tengah', 3.6410, 98.0390],

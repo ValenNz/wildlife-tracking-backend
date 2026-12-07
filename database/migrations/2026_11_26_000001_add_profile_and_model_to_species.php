@@ -4,6 +4,10 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * Ensiklopedia satwa 3D: profil lengkap spesies (ciri, perilaku, habitat, makanan, ancaman, dsb.)
+ * dan model 3D (GLB) beserta titik keterangan (hotspot) di permukaan model.
+ */
 return new class extends Migration
 {
     public function up(): void

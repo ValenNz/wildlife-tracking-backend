@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Storage;
 use Tests\Support\WavFactory;
 use Tests\TestCase;
 
+/** Integrasi ai-service (YAMNet) lewat AI_AUDIO_SERVICE_URL dan antrean AI_QUEUE. */
 class AiServiceIntegrationTest extends TestCase
 {
     private const SERVICE = 'http://ai-service.test';

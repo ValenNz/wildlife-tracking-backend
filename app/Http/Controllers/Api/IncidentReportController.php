@@ -82,6 +82,7 @@ class IncidentReportController extends ApiController
         }
 
         $data = $this->validated($request, $incident);
+        // Koordinat berubah tanpa zona eksplisit: hitung ulang zona dari koordinat baru.
         $moved = (isset($data['latitude']) && (float) $data['latitude'] !== (float) $incident->latitude)
             || (isset($data['longitude']) && (float) $data['longitude'] !== (float) $incident->longitude);
         if ($moved && ! array_key_exists('zone_id', $data)) {
@@ -99,6 +100,7 @@ class IncidentReportController extends ApiController
         return $this->success(null, 'Laporan insiden dihapus');
     }
 
+    /** Hanya proses sinkronisasi / admin yang boleh mengubah sync_status. */
     public function updateSyncStatus(Request $request, int $id)
     {
         $incident = IncidentReport::findOrFail($id);
@@ -114,6 +116,7 @@ class IncidentReportController extends ApiController
         return $this->list(AiMediaUpload::query()->with('predictions')->where('report_id', $id)->orderByDesc('uploaded_at'));
     }
 
+    /** Unggah bukti (foto/video/audio). ?analyze=1 untuk langsung dianalisis AI. */
     public function uploadMedia(Request $request, AiPredictionService $ai, int $id)
     {
         $incident = IncidentReport::findOrFail($id);
@@ -153,11 +156,13 @@ class IncidentReportController extends ApiController
             'location' => 'nullable|string|max:255',
             'animal_id' => ['nullable', 'integer', Rule::exists('animals', 'animal_id')->whereNull('deleted_at')],
             'species_id' => ['nullable', 'integer', Rule::exists('species', 'species_id')->whereNull('deleted_at')],
+            // Zona yang sudah dihapus (soft delete) tidak boleh dipilih lagi.
             'zone_id' => ['nullable', 'integer', Rule::exists('geo_zones', 'zone_id')->whereNull('deleted_at')],
             'photo_url' => 'nullable|url|max:500',
             'status' => ['sometimes', Rule::in(self::STATUSES)],
         ]);
 
+        // Satwa & spesies harus konsisten; spesies diisi otomatis dari satwa bila kosong.
         $animalId = array_key_exists('animal_id', $data) ? $data['animal_id'] : $incident?->animal_id;
         if ($animalId) {
             $animalSpecies = Animal::whereKey($animalId)->value('species_id');

@@ -1,3 +1,13 @@
+"""Re-identifikasi individu satwa dengan MegaDescriptor (WildlifeDatasets, CC-BY-NC-4.0, non-komersial).
+
+Menghasilkan embedding 768 dimensi (sudah dinormalisasi) dari potongan gambar satwa. Dua foto individu
+yang sama menghasilkan kemiripan kosinus tinggi. Galeri individu disimpan di backend (database),
+ai-service hanya menghitung embedding.
+
+Uji pada ATRW (107 harimau Amur, 1.887 foto): top-1 97,9%; galeri 3 foto/individu + ambang 0,6:
+92,7% individu terdaftar dikenali benar, 86,5% individu baru ditolak. Lihat training/README.md.
+"""
+
 from __future__ import annotations
 
 import os
@@ -11,6 +21,7 @@ MATCH_THRESHOLD = float(os.getenv("AI_REID_THRESHOLD", "0.6"))
 
 
 def crop(image: Image.Image, bbox: list[float] | None, margin: float = 0.08) -> Image.Image:
+    """Potong bbox relatif [x, y, w, h] dengan sedikit margin."""
     if not bbox:
         return image
     W, H = image.size

@@ -1,9 +1,11 @@
+"""Kamera jebak memakai VisionModel produksi (ai-service/vision.py) pada foto SWG berlabel."""
 import csv, sys, os, time, collections
 sys.path.insert(0, sys.argv[1]); os.environ.setdefault("KAGGLEHUB_CACHE", sys.argv[1] + "/models/kaggle")
 from vision import VisionModel
 rows = list(csv.DictReader(open(sys.argv[2])))
 base = os.path.dirname(sys.argv[2])
 m = VisionModel(); t0 = time.time()
+# label SWG -> (nama yang dianggap benar di tingkat spesies, takson induk yang dianggap benar di tingkat lebih umum)
 OK = {"sambar": ({"sambar"}, {"Rusa", "Cervidae"}), "eurasian_wild_pig": ({"wild boar", "sus species"}, {"Sus", "Suidae"}),
       "pig_tailed_macaque": ({"northern pig-tailed macaque", "southern pig-tailed macaque"}, {"Macaca", "Cercopithecidae"}),
       "stump_tailed_macaque": ({"stump-tailed macaque"}, {"Macaca", "Cercopithecidae"}),

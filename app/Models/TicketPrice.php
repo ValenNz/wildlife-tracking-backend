@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/** Tarif tiket masuk & kegiatan (PNBP). Diubah admin bila regulasi berubah; pemesanan lama tetap memakai snapshot harganya. */
 class TicketPrice extends Model
 {
     protected $table = 'ticket_prices';

@@ -7,6 +7,10 @@ use App\Services\NotificationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
+/**
+ * Notifikasi dibuat oleh sistem; setiap role dapat mengakses notifikasi miliknya sendiri,
+ * namun jenis notifikasi & relasi konservasi dibatasi ketat sesuai role (no-show).
+ */
 class NotificationController extends ApiController
 {
     public function index(Request $request)

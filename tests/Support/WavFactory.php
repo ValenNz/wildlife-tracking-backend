@@ -2,6 +2,7 @@
 
 namespace Tests\Support;
 
+/** Membuat WAV PCM 16-bit mono sintetis untuk pengujian. */
 final class WavFactory
 {
     private const RATE = 16000;
@@ -17,6 +18,7 @@ final class WavFactory
         return self::encode($samples);
     }
 
+    /** Latar sunyi dengan satu lonjakan tajam ±30 ms di tengah (menyerupai tembakan). */
     public static function impulse(float $seconds): string
     {
         $samples = [];

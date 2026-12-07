@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\Permission;
 use Illuminate\Http\Request;
 
+/** Permission didefinisikan lewat seeder (read-only via API) agar kode & DB tetap sinkron. */
 class PermissionController extends ApiController
 {
     public function index(Request $request)

@@ -6,6 +6,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class TrackingDevice extends Model
 {
+    /**
+     * Perangkat boleh mengirim data (GPS/telemetri/rekaman) hanya bila aktif dan tidak berstatus hilang.
+     * Data dari perangkat hilang bisa berasal dari pihak yang mencurinya.
+     */
     public function acceptsData(): bool
     {
         return (bool) $this->is_active && $this->device_condition !== 'lost';

@@ -13,6 +13,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
+/** Modul wisata: role pengunjung, harga PP 36/2024, pemesanan, pembayaran, tiket, check-in, ulasan, dan keamanannya. */
 class TourismTest extends TestCase
 {
     protected function setUp(): void
@@ -23,6 +24,7 @@ class TourismTest extends TestCase
         config(['services.tourism.webhook_secret' => '']);
     }
 
+    /** Tes ini berganti-ganti user (pengunjung, admin, petugas); guard auth di-reset tiap request. */
     public function call($method, $uri, $parameters = [], $cookies = [], $files = [], $server = [], $content = null)
     {
         $this->app['auth']->forgetGuards();
@@ -38,6 +40,7 @@ class TourismTest extends TestCase
     private function shiftFor(TourRoute $route, ?string $date = null): GuideShift
     {
         return GuideShift::where('route_id', $route->route_id)
+            // Tanpa tanggal: ambil shift mulai besok (shift hari ini bisa sudah tutup untuk pemesanan online).
             ->when($date, fn ($q) => $q->whereDate('shift_date', $date), fn ($q) => $q->whereDate('shift_date', '>', TourismClock::today()))
             ->where('status', 'scheduled')->orderBy('shift_date')->firstOrFail();
     }
@@ -74,6 +77,8 @@ class TourismTest extends TestCase
 
         return ['Authorization' => "Bearer {$token}", 'Accept' => 'application/json'];
     }
+
+    // ------------------------------------------------------------------ Role & akses
 
     public function test_registration_always_creates_visitor_role_without_access_to_conservation_data(): void
     {
@@ -122,6 +127,8 @@ class TourismTest extends TestCase
         $this->assertArrayHasKey('favorite_animal', $schedule[0]['guide']);
     }
 
+    // ------------------------------------------------------------------ Harga (PP 36/2024)
+
     public function test_quote_uses_pp_36_2024_rates_and_holiday_rate_on_sunday(): void
     {
         $route = $this->route();
@@ -130,6 +137,7 @@ class TourismTest extends TestCase
 
         $weekday = $this->postJson('/api/tourism/quote', ['route_id' => $route->route_id, 'visit_date' => $monday, 'wni_count' => 2, 'wna_count' => 1])
             ->assertOk()->json('data');
+        // 2 x 10.000 + 1 x 150.000 + 3 x jasa pemandu 350.000
         $this->assertSame('weekday', $weekday['day_type']);
         $this->assertSame(2 * 10000 + 150000 + 3 * 350000, $weekday['total']);
 
@@ -151,6 +159,8 @@ class TourismTest extends TestCase
             ->assertOk()->json('data.total');
         $this->assertSame(150000 * 2 + 900000, $total);
     }
+
+    // ------------------------------------------------------------------ Pemesanan
 
     public function test_booking_total_is_computed_by_server_and_status_cannot_be_injected(): void
     {
@@ -206,6 +216,8 @@ class TourismTest extends TestCase
         $this->getJson("/api/visitor/bookings/{$code}/ticket", $other)->assertNotFound();
         $this->getJson('/api/visitor/bookings', $other)->assertOk()->assertJsonCount(0, 'data');
     }
+
+    // ------------------------------------------------------------------ Pembayaran, tiket, check-in
 
     private function paidBooking(array $visitor, ?string $date = null): Booking
     {
@@ -284,12 +296,14 @@ class TourismTest extends TestCase
         $payload = app(BookingService::class)->ticketPayload($booking);
         $officer = $this->loginAs('lapangan');
 
+        // tiket palsu (token diganti) ditolak
         $this->postJson('/api/tourism/check-in', ['ticket' => $booking->booking_code.'.'.str_repeat('a', 32)], $officer)
             ->assertUnprocessable();
+        // belum tanggal kunjungan
         $this->postJson('/api/tourism/check-in', ['ticket' => $payload], $officer)->assertStatus(409);
 
         $this->travelTo($booking->visit_date->copy()->setTime(9, 0));
-        $officer = $this->loginAs('lapangan');
+        $officer = $this->loginAs('lapangan'); // sesi lama sudah lewat batas idle 2 jam
         $this->postJson('/api/tourism/check-in', ['ticket' => $payload], $officer)->assertOk()->assertJsonPath('data.status', 'checked_in');
         $this->postJson('/api/tourism/check-in', ['ticket' => $payload], $officer)->assertStatus(409);
     }
@@ -309,6 +323,8 @@ class TourismTest extends TestCase
         $this->getJson('/api/tourism/routes/bukit-lawang-orangutan-trek')->assertJsonPath('data.reviews.0.reviewer', 'Budi S.');
     }
 
+    // ------------------------------------------------------------------ Webhook gateway
+
     public function test_payment_webhook_requires_valid_signature_and_matching_amount_and_is_idempotent(): void
     {
         $h = $this->registerVisitor();
@@ -320,7 +336,7 @@ class TourismTest extends TestCase
         $send = fn (string $json, string $signature) => $this->call('POST', '/api/payments/webhook', [], [], [],
             ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json', 'HTTP_X_SIGNATURE' => $signature], $json);
 
-        $send($body, 'apa-saja')->assertStatus(503);
+        $send($body, 'apa-saja')->assertStatus(503); // rahasia belum diatur
 
         config(['services.tourism.webhook_secret' => 'rahasia-gateway']);
         $send($body, hash_hmac('sha256', $body, 'salah'))->assertStatus(401);

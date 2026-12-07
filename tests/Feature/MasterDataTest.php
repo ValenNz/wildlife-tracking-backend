@@ -56,6 +56,7 @@ class MasterDataTest extends TestCase
 
     public function test_animal_crud_with_frontend_payload(): void
     {
+        // Frontend mengirim `name`; backend menyimpan ke `name_animal`.
         $animal = $this->postJson('/api/animals', [
             'species_id' => $this->orangutanSpecies(), 'name' => 'ORN-09', 'birth_date' => '2024-01-01', 'gender' => 'female', 'is_active' => true,
         ], $this->h)->assertCreated()
@@ -108,6 +109,7 @@ class MasterDataTest extends TestCase
 
     public function test_gps_ingest_triggers_geofence_and_is_append_only(): void
     {
+        // Satwa ORN-01 (device 1) masuk Zona Permukiman Selatan.
         $orn = $this->animal('ORN-01');
         $reading = $this->postJson('/api/gps-readings', [
             'device_id' => $this->device('GPS-0001'), 'latitude' => 3.5605, 'longitude' => 97.9605, 'recorded_at' => now()->toDateTimeString(),
@@ -149,7 +151,7 @@ class MasterDataTest extends TestCase
 
         $field = $this->loginAs('lapangan');
         $this->patchJson("/api/incidents/{$id}/sync-status", ['sync_status' => 'synced'], $field)->assertForbidden();
-        $this->putJson("/api/incidents/{$id}", ['status' => 'x'], $field)->assertForbidden();
+        $this->putJson("/api/incidents/{$id}", ['status' => 'x'], $field)->assertForbidden(); // bukan pelapor
     }
 
     public function test_notifications_are_scoped_to_owner(): void

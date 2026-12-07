@@ -57,11 +57,13 @@ class GeoZoneController extends ApiController
     {
         $zone = GeoZone::withCount('visits')->findOrFail($id);
 
+        // Soft delete: riwayat kunjungan tetap utuh untuk keperluan analisis.
         $zone->delete();
 
         return $this->success(null, 'Zona dihapus' . ($zone->visits_count ? " (riwayat {$zone->visits_count} kunjungan tetap disimpan)" : ''));
     }
 
+    /** Satwa yang sedang (default) atau pernah (?history=1) berada di zona. */
     public function animals(Request $request, int $id)
     {
         GeoZone::findOrFail($id);
@@ -89,6 +91,7 @@ class GeoZoneController extends ApiController
         return $this->list(TrackingDevice::query()->with('animal')->where('zone_id', $id));
     }
 
+    /** Cek zona untuk sebuah koordinat (?lat=&lon=). */
     public function locate(Request $request)
     {
         $data = $request->validate(['lat' => 'required|numeric|between:-90,90', 'lon' => 'required|numeric|between:-180,180']);
@@ -98,6 +101,7 @@ class GeoZoneController extends ApiController
 
     private function validated(Request $request, ?GeoZone $zone = null): array
     {
+        // Frontend mengirim polygon_geojson sebagai string JSON.
         $polygon = $request->input('polygon_geojson');
         if (is_string($polygon)) {
             $request->merge(['polygon_geojson' => trim($polygon) === '' ? null : json_decode($polygon, true) ?? '__invalid__']);

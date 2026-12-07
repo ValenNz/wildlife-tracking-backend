@@ -2,6 +2,11 @@
 
 namespace App\Services\Ai;
 
+/**
+ * Ekstraksi fitur akustik sederhana dari file WAV PCM (8/16/24/32-bit).
+ * Fitur dipakai sebagai petunjuk klasifikasi (tembakan = impuls tajam,
+ * gergaji mesin = suara keras berkelanjutan, dsb.) ketika model audio khusus tidak tersedia.
+ */
 class AudioFeatureExtractor
 {
     private const FRAME_MS = 50;
@@ -61,6 +66,7 @@ class AudioFeatureExtractor
         $totalFrames = intdiv($dataSize, $frameBytes);
         $duration = $totalFrames / $rate;
         $maxFrames = min($totalFrames, self::MAX_SECONDS * $rate);
+        // Decimasi agar tetap ringan di PHP: analisa ±8000 sampel/detik.
         $step = max(1, intdiv($rate, 8000));
         $windowSamples = max(1, intdiv((int) ($rate * self::FRAME_MS / 1000), $step));
         $fullScale = 2 ** ($bits - 1);
@@ -118,10 +124,12 @@ class AudioFeatureExtractor
         $median = $sorted[intdiv(count($sorted), 2)] ?: 1e-6;
         $rmsMean = sqrt($sumSq / $count);
 
+        // Peristiwa impulsif: lonjakan energi > 8x median yang lalu cepat turun (≤ 150 ms).
         $impulses = 0;
         $loudFrames = 0;
         $frames = count($rms);
         for ($i = 0; $i < $frames; $i++) {
+            // Frame "keras" absolut (> ~-26 dBFS): suara mesin/gergaji terdengar konstan keras.
             if ($rms[$i] > 0.05) {
                 $loudFrames++;
             }

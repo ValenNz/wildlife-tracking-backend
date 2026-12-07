@@ -1,7 +1,14 @@
+"""Pemetaan kelas AudioSet (YAMNet) ke `sound_category` backend Wildlife Tracking.
+
+Rekaman hutan hampir selalu didominasi suara alam (serangga, hujan, angin), jadi kategori
+ancaman dipilih lebih dulu bila skornya melewati ambang, walau bukan skor tertinggi.
+"""
+
 from __future__ import annotations
 
 import os
 
+# Urutan = prioritas (ancaman paling berat di atas).
 CATEGORY_CLASSES: dict[str, list[str]] = {
     "gunshot": ["Gunshot, gunfire", "Machine gun", "Artillery fire", "Explosion", "Cap gun",
                 "Fireworks", "Firecracker"],
@@ -31,6 +38,7 @@ def _threshold(category: str, default: float) -> float:
     return float(os.getenv(f"AI_THRESHOLD_{category.upper()}", default))
 
 
+# Ambang skor (0-1) per kategori ancaman. Bisa diubah lewat env, mis. AI_THRESHOLD_GUNSHOT=0.2.
 THRESHOLDS: dict[str, float] = {
     "gunshot": _threshold("gunshot", 0.25),
     "chainsaw": _threshold("chainsaw", 0.25),
@@ -57,12 +65,17 @@ LABELS_ID: dict[str, str] = {
     "unknown": "tidak dikenali",
 }
 
+# Kelas AudioSet yang cukup spesifik untuk menebak spesies Sumatra yang dipantau.
 SPECIES_HINTS: dict[str, str] = {
     "Roaring cats (lions, tigers)": "Harimau Sumatra",
 }
 
 
 def classify(class_names: list[str], clip_scores: list[float], peak_times: list[float]) -> dict:
+    """Pilih kategori dari skor per kelas (maksimum sepanjang rekaman).
+
+    `clip_scores[i]` = skor tertinggi kelas i di seluruh rekaman; `peak_times[i]` = detik saat puncaknya.
+    """
     index = {name: i for i, name in enumerate(class_names)}
 
     best: dict[str, tuple[float, str]] = {}
@@ -82,6 +95,7 @@ def classify(class_names: list[str], clip_scores: list[float], peak_times: list[
         rest = {c: v for c, v in best.items() if c not in THREAT_CATEGORIES}
         top = max(rest.items(), key=lambda kv: kv[1][0], default=None)
         chosen = top[0] if top and top[1][0] >= MIN_CONFIDENCE else "unknown"
+        # Rekaman yang benar-benar hening dilaporkan sebagai suara alam, bukan "tidak dikenali".
         if chosen == "unknown" and "Silence" in index and clip_scores[index["Silence"]] >= 0.5:
             return {"category": "environment", "audioset_label": "Silence",
                     "confidence": round(float(clip_scores[index["Silence"]]), 4), "species": None,

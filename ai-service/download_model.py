@@ -1,3 +1,16 @@
+"""Unduh semua model terlatih ke folder models/ (sekali saja, butuh internet, total sekitar 800 MB).
+
+    python download_model.py            # semua model
+    python download_model.py audio      # hanya YAMNet (15 MB)
+
+Sumber resmi:
+  - YAMNet (Google, Apache-2.0)                 storage.googleapis.com/audioset
+  - SpeciesNet v4.0.3a (Google, Apache-2.0)     kaggle.com/models/google/speciesnet
+  - MegaDetector v5a (Microsoft/agentmorris, MIT) github.com/agentmorris/MegaDetector/releases
+  - MegaDescriptor-T-224 (WildlifeDatasets, CC-BY-NC-4.0) huggingface.co/BVRA/MegaDescriptor-T-224
+  - YuNet (MIT) + SFace (Apache-2.0), OpenCV resmi        huggingface.co/opencv
+"""
+
 from __future__ import annotations
 
 import hashlib
@@ -51,6 +64,7 @@ def reid() -> None:
 
 
 FACE_FILES = {
+    # file: (url resmi OpenCV di Hugging Face, sha256)
     "face_detection_yunet_2023mar.onnx": ("https://huggingface.co/opencv/face_detection_yunet/resolve/main/face_detection_yunet_2023mar.onnx",
                                           "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"),
     "face_recognition_sface_2021dec.onnx": ("https://huggingface.co/opencv/face_recognition_sface/resolve/main/face_recognition_sface_2021dec.onnx",
@@ -86,7 +100,7 @@ def main(argv: list[str]) -> int:
     for t in targets:
         try:
             {"audio": audio, "vision": vision, "reid": reid, "faces": faces}[t]()
-        except Exception as e:
+        except Exception as e:  # lanjutkan model lain, laporkan di akhir
             failed[t] = f"{type(e).__name__}: {e}"
             print(f"[GAGAL] {t}: {failed[t]}")
 

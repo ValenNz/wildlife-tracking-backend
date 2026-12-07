@@ -12,6 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+#
+# Diadaptasi dari tensorflow/models research/audioset/yamnet (params.py,
+# features.py, yamnet.py) menjadi satu modul. Perubahan: digabung, bagian
+# TFLite dibuang, dan ditambah fungsi load_model(). Arsitektur dan urutan
+# layer tidak diubah agar bobot resmi yamnet.h5 tetap cocok.
+
+"""Model YAMNet (AudioSet, 521 kelas) untuk klasifikasi suara."""
 
 import csv
 from dataclasses import dataclass
@@ -152,6 +159,8 @@ def load_class_names(class_map_csv: str) -> list[str]:
 
 
 class YamnetModel:
+    """Pembungkus siap pakai: waveform 16 kHz mono float32 -> skor per frame."""
+
     def __init__(self, weights_path: str, class_map_csv: str):
         self.params = Params()
         self.model = _frames_model(self.params)
@@ -169,8 +178,10 @@ class YamnetModel:
         return self.params.patch_hop_seconds
 
     def scores(self, waveform: np.ndarray) -> np.ndarray:
+        """Matriks skor (jumlah_frame, 521); tiap frame = jendela 0,96 detik bergeser 0,48 detik."""
         return self.analyze(waveform)[0]
 
     def analyze(self, waveform: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """(skor (frame, 521), embedding (frame, 1024)) untuk satu rekaman."""
         scores, embeddings, _ = self.model(np.asarray(waveform, dtype=np.float32))
         return scores.numpy(), embeddings.numpy()

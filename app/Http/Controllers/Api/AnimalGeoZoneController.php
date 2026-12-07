@@ -6,6 +6,7 @@ use App\Models\AnimalGeoZone;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
+/** Kunjungan satwa ke zona: masuk (POST) dan keluar (PATCH /exit). */
 class AnimalGeoZoneController extends ApiController
 {
     public function index(Request $request)

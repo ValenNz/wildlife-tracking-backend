@@ -5,6 +5,17 @@ namespace App\Services;
 use Illuminate\Support\Facades\Cache;
 use Laravel\Sanctum\PersonalAccessToken;
 
+/**
+ * Sesi API berbasis token Sanctum dengan batas waktu idle (default 120 menit).
+ *
+ * Waktu aktivitas terakhir tiap token disimpan di cache dengan TTL sama dengan
+ * batas idle. Jika cache kosong (TTL habis, cache dibersihkan, atau server
+ * restart), nilai last_used_at di database dipakai sebagai cadangan.
+ *
+ * Pengecekan harus berjalan sebelum Sanctum menimpa last_used_at, karena itu
+ * dipanggil dari Sanctum::authenticateAccessTokensUsing() (AppServiceProvider),
+ * bukan dari middleware.
+ */
 class ApiSessionService
 {
     public const EXPIRED_ATTRIBUTE = 'api_session_expired';
@@ -47,6 +58,7 @@ class ApiSessionService
         }
     }
 
+    /** Dipanggil Sanctum untuk setiap token yang valid secara format/expiry. */
     public static function validate(PersonalAccessToken $token, bool $isValid): bool
     {
         if (! $isValid) {
@@ -60,6 +72,7 @@ class ApiSessionService
             return false;
         }
 
+        // Token perangkat lapangan tidak kedaluwarsa karena idle (lingkupnya dibatasi RestrictDeviceTokens).
         if (collect($token->abilities ?? [])->contains(fn ($ability) => is_string($ability) && str_starts_with($ability, 'device:'))) {
             return true;
         }

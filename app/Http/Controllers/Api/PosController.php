@@ -11,6 +11,10 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
+/**
+ * POS loket (izin sell_tickets). Kasir hanya melihat sesi & transaksinya sendiri;
+ * pengguna dengan izin manage_tourism (admin) boleh melihat semua sesi dan laporan harian.
+ */
 class PosController extends ApiController
 {
     private const SALE_RELATIONS = ['route:route_id,name,meeting_point,start_time', 'shift.guide:guide_id,display_name',
@@ -18,6 +22,7 @@ class PosController extends ApiController
 
     public function __construct(private PosService $pos, private BookingService $bookings) {}
 
+    /** Sesi terbuka milik kasir + ringkasannya (null bila belum buka). */
     public function current(Request $request)
     {
         $session = $this->pos->currentSession($request->user());
@@ -52,11 +57,13 @@ class PosController extends ApiController
             : 'Sesi ditutup dengan selisih kas '.($closed->cash_difference < 0 ? 'kurang' : 'lebih').' Rp'.number_format(abs($closed->cash_difference), 0, ',', '.').'.');
     }
 
+    /** Riwayat sesi. Admin: semua kasir (filter tanggal); kasir: miliknya saja. */
     public function sessions(Request $request)
     {
         $data = $request->validate(['date' => 'sometimes|date', 'cashier_id' => 'sometimes|integer']);
         $isAdmin = $this->isAdmin($request);
 
+        // Bentuk data sama dengan detail sesi (termasuk summary & is_open) agar FE tidak perlu dua tipe.
         $sessions = PosSession::with('cashier:user_id,full_name')
             ->when(! $isAdmin, fn ($q) => $q->where('cashier_id', $request->user()->user_id))
             ->when($isAdmin && isset($data['cashier_id']), fn ($q) => $q->where('cashier_id', $data['cashier_id']))
@@ -69,6 +76,7 @@ class PosController extends ApiController
         return $this->list($sessions);
     }
 
+    /** Laporan satu sesi (X/Z report) beserta daftar transaksinya. */
     public function showSession(Request $request, int $id)
     {
         $session = $this->ownSession($request, $id);
@@ -113,6 +121,7 @@ class PosController extends ApiController
         return $this->success($this->presentSale($sale->load(self::SALE_RELATIONS)), 'Transaksi berhasil. Cetak struk & tiket.', 201);
     }
 
+    /** Data struk + isi QR tiket (untuk cetak ulang). */
     public function showSale(Request $request, string $code)
     {
         return $this->success($this->presentSale($this->ownSale($request, $code)->load(self::SALE_RELATIONS)));
@@ -126,10 +135,12 @@ class PosController extends ApiController
         return $this->success($this->presentSale($sale->load(self::SALE_RELATIONS)), 'Transaksi dibatalkan (void).');
     }
 
+    /** Laporan harian (online + loket), izin manage_tourism. Dipakai untuk setoran PNBP. */
     public function dailyReport(Request $request)
     {
         $date = $request->validate(['date' => 'sometimes|date'])['date'] ?? TourismClock::today();
 
+        // Dikelompokkan menurut tanggal transaksi lunas (bukan tanggal kunjungan) agar cocok dengan setoran kas harian.
         [$from, $to] = [TourismClock::at($date, '00:00')->utc(), TourismClock::at($date, '00:00')->addDay()->utc()];
         $query = Booking::whereHas('payments', fn ($q) => $q->whereBetween('paid_at', [$from, $to]));
 
@@ -160,6 +171,7 @@ class PosController extends ApiController
     private function presentSale(Booking $sale): array
     {
         $data = $sale->toArray();
+        // QR hanya untuk tiket yang masih sah.
         $data['qr_payload'] = in_array($sale->status, ['paid', 'checked_in'], true) ? $this->bookings->ticketPayload($sale) : null;
 
         return $data;

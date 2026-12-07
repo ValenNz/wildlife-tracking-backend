@@ -6,6 +6,15 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
+/**
+ * Klasifikasi rekaman perangkat audio: suara satwa (dan spesiesnya) atau
+ * suara ancaman seperti tembakan, gergaji mesin, kendaraan, suara manusia.
+ *
+ * Urutan engine:
+ *  1. Layanan audio eksternal (AI_AUDIO_SERVICE_URL, mis. YAMNet/BirdNET/PANNs) bila dikonfigurasi.
+ *  2. Groq: transkripsi Whisper + fitur akustik -> LLM klasifikasi.
+ *  3. Heuristik fitur akustik (fallback offline, akurasi terbatas).
+ */
 class AudioAnalyzer
 {
     public function __construct(
@@ -51,6 +60,7 @@ class AudioAnalyzer
         return $result;
     }
 
+    /** Kontrak layanan: POST multipart `file` -> {label, confidence, category?, species?, predictions?: [{label, score}]} */
     private function viaService(string $url, string $path): array
     {
         $response = Http::timeout((int) config('services.ai_audio.timeout', 60))
@@ -159,6 +169,7 @@ PROMPT;
             'confidence' => round(min(1, max(0, (float) ($r['confidence'] ?? 0))), 4),
             'species_common_name' => $r['species_common_name'] ?? null,
             'species' => $species,
+            // "kemungkinan tembakan beruntun": notifikasi (medium) tanpa insiden otomatis
             'threat_level' => AnalysisVocabulary::maxThreat(
                 AnalysisVocabulary::SOUND_CATEGORIES[$category]['threat'],
                 ($r['possible_gunshot'] ?? false) ? 'medium' : 'none',

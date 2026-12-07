@@ -38,7 +38,7 @@ class AiPipelineTest extends TestCase
 
     public function test_camera_capture_identifies_species_individual_condition_and_behavior(): void
     {
-        $camera = TrackingDevice::where('serial_number', 'CAM-0002')->first();
+        $camera = TrackingDevice::where('serial_number', 'CAM-0002')->first(); // Zona Perkebunan Tengah
         $tigerCollar = TrackingDevice::where('serial_number', 'GPS-0002')->first();
         GpsReading::create([
             'device_id' => $tigerCollar->device_id, 'latitude' => 3.6415, 'longitude' => 98.0395,

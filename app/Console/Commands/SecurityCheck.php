@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
 
+/** Pemeriksaan konfigurasi keamanan sebelum server dibuka ke tim/publik. Kode keluar 1 bila ada temuan WAJIB. */
 class SecurityCheck extends Command
 {
     protected $signature = 'security:check';

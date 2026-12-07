@@ -7,6 +7,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
+/** Ensiklopedia satwa 3D: katalog publik, model GLB, validasi unggahan, dan hak akses. */
 class WildlifeEncyclopediaTest extends TestCase
 {
     protected function setUp(): void
@@ -100,6 +101,7 @@ class WildlifeEncyclopediaTest extends TestCase
             $this->post("/api/species/{$id}/model", ['file' => $this->glb(), 'model_source' => 'scan', 'model_credit' => 'x'], $this->loginAs($user) + ['Accept' => 'application/json'])
                 ->assertForbidden();
         }
+        // Konservasionis tetap bisa melihat model lewat endpoint staf.
         $this->get("/api/species/{$id}/model", $this->loginAs('lapangan'))->assertOk();
     }
 }

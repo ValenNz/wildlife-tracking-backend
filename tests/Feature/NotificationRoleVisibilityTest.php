@@ -7,6 +7,10 @@ use App\Models\User;
 use App\Services\NotificationService;
 use Tests\TestCase;
 
+/**
+ * Memastikan seluruh role dapat mengakses /notifications dengan pembatasan ketat (no-show)
+ * sesuai tipe notifikasi masing-masing role.
+ */
 class NotificationRoleVisibilityTest extends TestCase
 {
     protected function setUp(): void
@@ -38,6 +42,7 @@ class NotificationRoleVisibilityTest extends TestCase
         $visitor = User::where('email', 'pengunjung@wildlife.id')->firstOrFail();
         $cashier = User::where('email', 'loket@wildlife.id')->firstOrFail();
 
+        // Simulasikan baris tidak sah di DB untuk memastikan no-show di controller.
         $hiddenThreat = Notification::create([
             'user_id' => $visitor->user_id,
             'notification_type' => 'risk_zone',

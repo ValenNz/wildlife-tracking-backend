@@ -6,6 +6,10 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Pemakaian: ->middleware('role:administrator_sistem,peneliti_ekologi')
+ * Nama role dibaca dari relasi users.role_id -> roles.name_role.
+ */
 class CheckRole
 {
     public function handle(Request $request, Closure $next, string ...$roles): Response

@@ -11,6 +11,13 @@ use App\Models\TourRoute;
 use App\Services\Tourism\TourismClock;
 use Illuminate\Database\Seeder;
 
+/**
+ * Data awal modul wisata.
+ *
+ * Tarif masuk mengikuti PP 36/2024 (PNBP KLHK, berlaku 30 Oktober 2024), TN Gunung Leuser = Kelas III.
+ * Jasa pemandu (guide_fee_per_person) bukan PNBP: nilainya contoh dan harus disesuaikan pengelola.
+ * Pemandu, jadwal, dan koordinat jalur adalah data contoh untuk pengembangan.
+ */
 class TourismSeeder extends Seeder
 {
     private const LEGAL_BASIS = 'PP 36/2024 (Kelas III)';
@@ -42,6 +49,7 @@ class TourismSeeder extends Seeder
         }
     }
 
+    /** Libur bertanggal tetap (tahun ini & depan) + libur kalender bulan/hijriah 2027 dari SKB. Tahun berikutnya ditambahkan admin. */
     private function holidays(): void
     {
         $year = (int) now()->format('Y');
@@ -57,6 +65,10 @@ class TourismSeeder extends Seeder
             }
         }
 
+        // Libur berbasis kalender bulan/hijriah 2027 (SKB 3 Menteri No. 1205, 3, 2 Tahun 2026, ditandatangani 15-09-2026),
+        // hanya tanggal yang konsisten di beberapa pemberitaan (Kompas, Detik, Hukumonline). Tanggal hari raya Islam bisa
+        // bergeser mengikuti Keputusan Menteri Agama; Nyepi 2027 (8/9 Maret) sengaja belum diisi karena sumber berbeda.
+        // Cuti bersama tidak dimasukkan: tarif PNBP "libur" hanya untuk Minggu & hari libur nasional.
         if (now()->year <= 2027) {
             foreach ([
                 ['2027-01-05', 'Isra Mikraj Nabi Muhammad SAW'],
@@ -77,6 +89,7 @@ class TourismSeeder extends Seeder
         }
     }
 
+    /** @return array<string, TourRoute> */
     private function routes(): array
     {
         $zone = GeoZone::where('zone_name', 'Zona Konservasi Utara')->value('zone_id');
@@ -204,6 +217,7 @@ class TourismSeeder extends Seeder
         return $models;
     }
 
+    /** @return TourGuide[] */
     private function guides(): array
     {
         $guides = [];
@@ -223,9 +237,16 @@ class TourismSeeder extends Seeder
         return $guides;
     }
 
+    /**
+     * Shift 14 hari ke depan. Pemandu bergantian antar rute & shift.
+     *
+     * @param  array<string, TourRoute>  $routes
+     * @param  TourGuide[]  $guides
+     */
     private function shifts(array $routes, array $guides): void
     {
         $plan = [
+            // [slug, indeks pemandu, shift, mulai, selesai]
             ['bukit-lawang-orangutan-trek', 0, 'pagi', '07:45', '13:00'],
             ['bukit-lawang-orangutan-trek', 1, 'siang', '12:30', '17:30'],
             ['bukit-lawang-jungle-camp', 1, 'pagi', '08:30', '17:00'],
@@ -233,9 +254,11 @@ class TourismSeeder extends Seeder
             ['ketambe-forest-trek', 3, 'pagi', '07:30', '14:00'],
         ];
 
+        // Mulai hari ini (day 0) agar loket bisa langsung menjual tiket walk-in.
         for ($day = 0; $day <= 14; $day++) {
             $date = TourismClock::now()->addDays($day)->toDateString();
             foreach ($plan as $i => [$slug, $guideIndex, $type, $start, $end]) {
+                // pemandu libur bergiliran: lewati satu kombinasi tiap hari
                 if (($day + $i) % 5 === 0) {
                     continue;
                 }

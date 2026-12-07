@@ -12,6 +12,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
+/**
+ * Siklus hidup media & prediksi AI:
+ * upload -> analisis (spesies, individu, kondisi fisik, perilaku, suara, ancaman) -> verifikasi petugas.
+ */
 class AiPredictionController extends ApiController
 {
     private const RELATIONS = ['media.uploader', 'media.zone', 'media.device', 'predictedSpecies', 'predictedAnimal', 'verifiedSpecies', 'verifiedAnimal', 'verifier'];
@@ -74,7 +78,10 @@ class AiPredictionController extends ApiController
             ->orderByDesc('processed_at'));
     }
 
-
+    /**
+     * Unggah gambar / video / audio untuk dianalisis.
+     * Opsional: report_id, device_id (kamera/audio sumber), zone_id, latitude, longitude, captured_at.
+     */
     public function upload(Request $request)
     {
         $data = $request->validate([
@@ -124,6 +131,7 @@ class AiPredictionController extends ApiController
                 'verified_at' => now(),
             ]);
 
+            // Deteksi yang dikonfirmasi sebagai individu tertentu masuk galeri re-identifikasi satwa tsb.
             $confirmedAnimal = $data['verification_status'] === 'confirmed' ? ($data['verified_animal_id'] ?? null) : null;
             AnimalEmbedding::where('prediction_id', $prediction->prediction_id)
                 ->whereIn('source', ['detection', 'verified'])
@@ -142,6 +150,7 @@ class AiPredictionController extends ApiController
         return $this->success($prediction->fresh(self::RELATIONS), 'Prediksi AI berhasil diverifikasi.');
     }
 
+    /** Ulangi analisis (memperbarui baris yang sama agar unique(media_id, model_version) terjaga). */
     public function retry(int $id)
     {
         $prediction = AiPrediction::with('media')->findOrFail($id);
@@ -169,6 +178,7 @@ class AiPredictionController extends ApiController
         return $this->success(null, 'Prediksi dihapus');
     }
 
+    // ---------------------------------------------------------------- media
 
     public function mediaUploads(Request $request)
     {
@@ -197,6 +207,7 @@ class AiPredictionController extends ApiController
         return $this->success(AiMediaUpload::with(['uploader', 'report', 'device', 'zone', 'predictions.predictedSpecies'])->findOrFail($id));
     }
 
+    /** Streaming berkas dari private storage (hanya untuk user terautentikasi). */
     public function file(int $id)
     {
         $media = AiMediaUpload::findOrFail($id);

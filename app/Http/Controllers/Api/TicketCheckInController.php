@@ -7,10 +7,12 @@ use App\Services\Tourism\BookingService;
 use App\Services\Tourism\TourismClock;
 use Illuminate\Http\Request;
 
+/** Pemeriksaan tiket di pintu masuk (izin validate_tickets). */
 class TicketCheckInController extends ApiController
 {
     public function __construct(private BookingService $bookings) {}
 
+    /** Isi QR dari tiket pengunjung: "KODE.TOKEN". */
     public function checkIn(Request $request)
     {
         $data = $request->validate(['ticket' => 'required|string|max:80']);
@@ -22,6 +24,7 @@ class TicketCheckInController extends ApiController
         );
     }
 
+    /** Daftar kunjungan hari ini untuk petugas loket. */
     public function today()
     {
         return $this->list(Booking::with(['route:route_id,name', 'shift.guide:guide_id,display_name', 'participants'])

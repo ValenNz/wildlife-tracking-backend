@@ -1,3 +1,4 @@
+# Evaluasi SpeciesNet pada foto kamera jebak berlabel (manifest CSV: file,label,location,source).
 import csv, sys, time, json, collections
 from speciesnet import SpeciesNet
 model_dir, manifest, out = sys.argv[1], sys.argv[2], sys.argv[3]

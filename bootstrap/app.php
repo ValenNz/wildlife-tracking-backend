@@ -82,6 +82,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
+            // 23000 = pelanggaran constraint (FK / unique)
             if ((string) $e->getCode() === '23000') {
                 return $json('Data bentrok dengan relasi atau data yang sudah ada.', 409);
             }

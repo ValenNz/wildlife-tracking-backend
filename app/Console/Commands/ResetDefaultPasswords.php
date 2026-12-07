@@ -8,6 +8,10 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
+/**
+ * Ganti password akun yang masih memakai password bawaan seeder ("password123") dengan password acak,
+ * lalu cabut semua token akun tersebut. Jalankan sebelum URL server dibagikan ke luar tim.
+ */
 class ResetDefaultPasswords extends Command
 {
     protected $signature = 'users:reset-default-passwords {--dry-run : Hanya tampilkan akun yang terdampak}';

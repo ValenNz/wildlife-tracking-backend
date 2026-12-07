@@ -24,6 +24,7 @@ class User extends Authenticatable
 
     protected $hidden = ['password', 'remember_token'];
 
+    /** Bentuk agregat: user_id, role_id, username, name_role. */
     protected $appends = ['name_role'];
 
     protected function casts(): array
@@ -44,6 +45,7 @@ class User extends Authenticatable
         return $this->belongsTo(Role::class, 'role_id', 'role_id');
     }
 
+    /** Daftar nama permission milik role user (di-cache per instance). */
     public function permissionNames(): array
     {
         return once(fn () => $this->role

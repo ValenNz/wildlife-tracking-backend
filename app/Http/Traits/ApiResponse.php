@@ -6,6 +6,11 @@ use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
+/**
+ * Format respons standar: { success, message, data, errors }.
+ * Endpoint list mengembalikan array polos di `data` (sesuai kontrak frontend),
+ * metadata pagination dikirim lewat header X-Total-Count / X-Current-Page / X-Per-Page / X-Last-Page.
+ */
 trait ApiResponse
 {
     protected int $maxPerPage = 200;
@@ -67,6 +72,9 @@ trait ApiResponse
         ], $code);
     }
 
+    /**
+     * Terapkan sort yang di-whitelist dari query ?orderBy=&order=.
+     */
     protected function applySort($query, Request $request, array $allowed, string $default, string $direction = 'desc'): void
     {
         $column = $request->input('orderBy', $request->input('sort_by'));

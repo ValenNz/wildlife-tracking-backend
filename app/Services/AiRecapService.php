@@ -8,6 +8,10 @@ use App\Services\Ai\AnalysisVocabulary;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
+/**
+ * Rekap data AI per periode (AI -> backend) untuk tampilan summary report dan ekspor PDF di frontend.
+ * Semua angka dihitung dari tabel ai_predictions / ai_media_uploads; tidak ada data tebakan.
+ */
 class AiRecapService
 {
     public function build(string $start, string $end): array
@@ -16,6 +20,7 @@ class AiRecapService
         $to = Carbon::parse($end)->endOfDay();
 
         $media = AiMediaUpload::query()->whereBetween('uploaded_at', [$from, $to])->get(['media_id', 'media_type']);
+        /** @var Collection<int, AiPrediction> $preds */
         $preds = AiPrediction::query()
             ->with(['predictedSpecies:species_id,common_name,scientific_name', 'predictedAnimal:animal_id,name_animal', 'media:media_id,media_type,zone_id,captured_at,uploaded_at', 'media.zone:zone_id,zone_name'])
             ->whereBetween('processed_at', [$from, $to])
@@ -101,6 +106,7 @@ class AiRecapService
         $possible = 0;
         foreach ($done as $p) {
             $faces = collect((array) $p->faces);
+            // satu kemunculan per media (staf yang sama di beberapa frame video dihitung sekali)
             foreach ($faces->where('status', 'staff')->pluck('name')->filter()->unique() as $name) {
                 $staff[$name]['appearances'] = ($staff[$name]['appearances'] ?? 0) + 1;
                 $staff[$name]['last_seen'] = max($staff[$name]['last_seen'] ?? null, $when($p));

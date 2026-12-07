@@ -10,6 +10,14 @@ use App\Models\Species;
 use App\Services\GeoService;
 use Carbon\CarbonInterface;
 
+/**
+ * Menebak individu satwa mana yang tertangkap kamera/perekam, berdasarkan:
+ *  - kedekatan posisi GPS kalung satwa dengan lokasi perangkat pada waktu pengambilan,
+ *  - satwa yang tercatat berada di zona yang sama (animal_geo_zones),
+ *  - kecocokan ciri fisik pembeda (animals.distinctive_marks),
+ *  - satu-satunya individu aktif dari spesies tersebut,
+ *  - kemiripan penampilan (re-identifikasi MegaDescriptor) dengan galeri foto referensi/terverifikasi satwa.
+ */
 class AnimalIdentifier
 {
     private const GPS_WINDOW_HOURS = 6;
@@ -19,6 +27,9 @@ class AnimalIdentifier
 
     public function __construct(private GeoService $geo) {}
 
+    /**
+     * @return array{animal: ?Animal, confidence: ?float, method: ?string, candidates: array}
+     */
     public function identify(?Species $species, ?float $lat, ?float $lon, ?int $zoneId, CarbonInterface $at, ?string $features = null, ?array $embedding = null): array
     {
         $empty = ['animal' => null, 'confidence' => null, 'method' => null, 'candidates' => []];
@@ -82,10 +93,12 @@ class AnimalIdentifier
                 $evidence['appearance_similarity'] = round($similarity, 4);
                 $threshold = (float) config('services.ai_vision.reid_threshold', 0.6);
                 if ($similarity >= $threshold) {
+                    // >= ambang: 0,5 (di ambang) sampai 1,0 (identik). Diuji pada ATRW (lihat ai-service/training).
                     $reid = 0.5 + 0.5 * ($similarity - $threshold) / max(0.01, 1 - $threshold);
                     $score += $reid;
                     $evidence['appearance_reid'] = round($reid, 3);
                 } else {
+                    // Galeri ada tetapi penampilannya tidak cocok: bukti GPS/zona saja tidak cukup.
                     $score *= 0.5;
                     $evidence['appearance_mismatch'] = true;
                 }
@@ -124,6 +137,11 @@ class AnimalIdentifier
         ];
     }
 
+    /**
+     * Kemiripan tertinggi embedding dengan galeri tiap kandidat (foto referensi & deteksi terverifikasi).
+     *
+     * @return array<int, float> animal_id => kemiripan kosinus
+     */
     private function appearanceScores(array $embedding, array $animalIds): array
     {
         $best = [];
@@ -152,6 +170,7 @@ class AnimalIdentifier
             ->first();
     }
 
+    /** 0.3 jika satwa tercatat di zona tsb saat itu, 0.1 jika pernah dalam 30 hari terakhir. */
     private function zoneScore(int $animalId, int $zoneId, CarbonInterface $at): float
     {
         $visits = AnimalGeoZone::query()

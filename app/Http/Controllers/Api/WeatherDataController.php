@@ -7,6 +7,7 @@ use App\Models\WeatherData;
 use App\Services\WeatherService;
 use Illuminate\Http\Request;
 
+/** Data cuaca berasal dari provider (ingest / sinkronisasi), bukan diedit manual. */
 class WeatherDataController extends ApiController
 {
     public function index(Request $request)
@@ -45,6 +46,7 @@ class WeatherDataController extends ApiController
         return $this->success(WeatherData::where('reading_id', $readingId)->first());
     }
 
+    /** Ingest satu objek atau {records: [...]} dari job/provider cuaca. */
     public function ingest(Request $request)
     {
         $records = $request->has('records') ? $request->input('records') : [$request->all()];
@@ -68,6 +70,7 @@ class WeatherDataController extends ApiController
         return $this->success($saved->values(), $saved->count() . ' data cuaca disimpan', 201);
     }
 
+    /** Ambil cuaca dari Open-Meteo untuk pembacaan GPS yang belum punya data cuaca. */
     public function sync(Request $request, WeatherService $weather)
     {
         $limit = min(50, $request->integer('limit', 20));

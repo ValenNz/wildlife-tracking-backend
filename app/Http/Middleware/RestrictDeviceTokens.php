@@ -6,6 +6,11 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Token perangkat (ability "device:{id}") hanya boleh MENGIRIM data milik perangkatnya sendiri:
+ * telemetri, rekaman kamera/audio, dan titik GPS. Semua endpoint lain (membaca data satwa, lokasi, dsb.) ditolak,
+ * sehingga token yang bocor dari perangkat lapangan tidak bisa dipakai untuk mengintip data.
+ */
 class RestrictDeviceTokens
 {
     public function handle(Request $request, Closure $next): Response

@@ -1,3 +1,5 @@
+# Kalibrasi ambang pengenalan wajah staf (SFace) pada LFW + foto staf. Argumen: <ai-service> <lfw_funneled> <staf_dataset> <staff_emb.npy>
+"""Kalibrasi & evaluasi pengenalan wajah staf (YuNet + SFace, kode produksi ai-service/faces.py)."""
 import sys, glob, random, collections, numpy as np, time
 sys.path.insert(0, sys.argv[1]); import faces as F
 lfw, staff_dir = sys.argv[2], sys.argv[3]
@@ -14,7 +16,8 @@ for k in rich + others:
     files = sorted(people[k]) if k in rich else [sorted(people[k])[0]]
     E[k] = [e for e in (emb(f) for f in files) if e is not None]
 print(f"embedding LFW: {sum(len(v) for v in E.values())} wajah, {len(rich)} identitas kaya + {len(others)} orang lain, {time.time()-t0:.0f}s")
-def match(q, gallery):
+# skenario: 2 identitas didaftarkan sebagai staf (8 foto), sisanya kueri; semua 'others' = penyusup
+def match(q, gallery):  # skor per staf = kemiripan maksimum
     best = max(((name, float(np.max(G @ q))) for name, G in gallery.items()), key=lambda x: x[1]); return best
 TH = [0.30, 0.363, 0.40, 0.45, 0.50]
 stat = {t: collections.Counter() for t in TH}
@@ -32,6 +35,7 @@ for trial in range(200):
 print("\nSimulasi LFW (200 percobaan, 2 staf x 8 foto galeri):")
 for t in TH:
     c = stat[t]; print(f"  ambang {t:.3f}: staf dikenali benar {c['tp']/c['pos']:.1%} | staf tertukar {c['wrong']/c['pos']:.2%} | orang lain lolos sebagai staf {c['fa']/c['neg']:.3%}")
+# staf asli: leave-one-out
 d = np.load(sys.argv[4], allow_pickle=True).item(); names, SE = d["names"], d["emb"]
 imp_all = [E[k][0] for k in others if E[k]]
 print(f"\nStaf asli (leave-one-out, {len(SE)} foto) vs {len(imp_all)} wajah orang lain:")

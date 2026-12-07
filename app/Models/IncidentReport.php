@@ -20,6 +20,7 @@ class IncidentReport extends Model
         'status', 'sync_status', 'source',
     ];
 
+    /** `reported_by` adalah alias baca dari `user_id` (pelapor) untuk frontend. */
     protected $appends = ['reported_by'];
 
     protected function casts(): array

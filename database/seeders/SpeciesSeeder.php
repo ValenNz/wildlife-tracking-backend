@@ -7,6 +7,11 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 
+/**
+ * Spesies + profil ensiklopedia + model 3D ilustratif (database/seeders/species-models, dibuat oleh
+ * tools/species-models/generate.py). Model asli hasil pemindaian bisa menggantikan lewat POST /species/{id}/model;
+ * seeder tidak menimpa model yang sumbernya bukan "illustrative".
+ */
 class SpeciesSeeder extends Seeder
 {
     public function run(): void

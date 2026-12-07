@@ -4,6 +4,12 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * Embedding re-identifikasi individu (MegaDescriptor, 768 dimensi).
+ *  - source=reference : foto referensi yang diunggah untuk satwa tertentu (galeri)
+ *  - source=verified  : deteksi yang sudah diverifikasi petugas sebagai satwa tertentu (galeri)
+ *  - source=detection : deteksi baru, animal_id kosong sampai diverifikasi
+ */
 return new class extends Migration
 {
     public function up(): void

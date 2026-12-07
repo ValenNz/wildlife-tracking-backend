@@ -14,6 +14,7 @@ class Role extends Model
 
     protected $fillable = ['name_role', 'description'];
 
+    /** Alias lama agar klien yang masih membaca `role_name` tetap berfungsi. */
     protected $appends = ['role_name'];
 
     protected function casts(): array

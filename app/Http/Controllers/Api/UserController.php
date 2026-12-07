@@ -94,6 +94,7 @@ class UserController extends ApiController
         DB::transaction(function () use ($user, $data, $isSelf) {
             $user->update($data);
 
+            // Akun dinonaktifkan atau password direset admin -> semua sesi lama dicabut.
             if (($data['status'] ?? null) === 'nonaktif' || (isset($data['password']) && ! $isSelf)) {
                 $user->tokens()->delete();
             }
@@ -212,6 +213,7 @@ class UserController extends ApiController
             ->limit(200));
     }
 
+    /** Terima `role` / `name_role` (nama) sebagai alternatif `role_id`. */
     private function mergeRoleName(Request $request): void
     {
         $name = $request->input('name_role', $request->input('role'));

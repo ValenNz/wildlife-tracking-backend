@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Tourism\TourismClock;
 use Tests\TestCase;
 
+/** Simulator payment gateway gratis: verifikasi otomatis tanpa petugas, kegagalan & ulang bayar, isolasi pemilik. */
 class PaymentSimulatorTest extends TestCase
 {
     protected function setUp(): void
@@ -104,6 +105,7 @@ class PaymentSimulatorTest extends TestCase
 
         $this->getJson("/api/visitor/bookings/{$code}/ticket", $headers)->assertOk();
 
+        // Pemesanan pengunjung lain tidak boleh bisa disimulasikan oleh user lain.
         $other = User::factory()->create([
             'role_id' => User::where('email', 'pengunjung@wildlife.id')->value('role_id'),
             'status' => 'aktif',

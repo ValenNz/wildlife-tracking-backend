@@ -11,6 +11,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
+/** Data telemetri bersifat append-only: tidak ada endpoint update/delete. */
 class GpsReadingController extends ApiController
 {
     private const MESSAGES = ['device_id.exists' => 'Perangkat tidak ditemukan atau bukan kalung GPS (device_type gps).'];
@@ -43,6 +44,7 @@ class GpsReadingController extends ApiController
 
         $query->orderByDesc('recorded_at');
 
+        // Tanpa pagination: batasi ke data terbaru agar dashboard/peta tidak menarik seluruh tabel telemetri.
         if (! $request->filled('per_page') && ! $request->filled('page')) {
             $query->limit(max(1, min(5000, $request->integer('limit', 2000))));
         }
@@ -68,6 +70,7 @@ class GpsReadingController extends ApiController
         return $this->success($reading->load(['device.animal', 'zoneVisits.zone']), 'Pembacaan GPS berhasil disimpan', 201);
     }
 
+    /** Ingest batch; duplikat (device_id, recorded_at) dilewati (idempotent). */
     public function bulk(Request $request)
     {
         $rules = ['readings' => 'required|array|min:1|max:1000'];
@@ -97,6 +100,7 @@ class GpsReadingController extends ApiController
         return [
             'device_id' => ['required', 'integer', Rule::exists('tracking_devices', 'device_id')
                 ->where('device_type', TrackingDevice::TYPE_GPS)
+                // perangkat nonaktif/hilang tidak boleh mengirim titik GPS
                 ->where('is_active', true)
                 ->where(fn ($q) => $q->where('device_condition', '!=', 'lost'))],
             'latitude' => 'required|numeric|between:-90,90',

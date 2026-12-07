@@ -1,5 +1,12 @@
 <?php
 
+/*
+ * Profil ensiklopedia satwa (Bahasa Indonesia). Angka populasi/ukuran memakai rentang umum dari IUCN Red List
+ * dan publikasi KLHK/BBTNGL; perbarui bila ada data survei terbaru. Status perlindungan: Permen LHK
+ * P.106/MENLHK/SETJEN/KUM.1/12/2018 (daftar satwa dilindungi) dan CITES.
+ *
+ * Kunci = nama ilmiah. 'model' = slug berkas di database/seeders/species-models/<slug>.glb (model ilustratif).
+ */
 return [
     'Pongo abelii' => [
         'common_name' => 'Orangutan Sumatra', 'conservation_status' => 'Critically Endangered', 'model' => 'orangutan-sumatra',

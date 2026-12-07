@@ -10,6 +10,11 @@ class NotificationService
     public const FIELD_ROLES = ['konservasionis_lapangan', 'administrator_sistem'];
     public const RESEARCH_ROLES = ['peneliti_ekologi', 'administrator_sistem'];
 
+    /**
+     * Peta jenis notifikasi yang boleh dilihat tiap role (strict no-show untuk tipe di luar daftar).
+     *
+     * @var array<string, array<int, string>>
+     */
     private const ROLE_ALLOWED_TYPES = [
         'administrator_sistem' => ['risk_zone', 'device_alert', 'system'],
         'konservasionis_lapangan' => ['risk_zone', 'device_alert', 'system'],
@@ -19,6 +24,9 @@ class NotificationService
         'pengunjung' => ['system'],
     ];
 
+    /**
+     * @return array<int, string>
+     */
     public static function allowedTypesForRole(?string $roleName): array
     {
         return self::ROLE_ALLOWED_TYPES[$roleName ?? ''] ?? ['system'];
@@ -34,6 +42,13 @@ class NotificationService
         ], true);
     }
 
+    /**
+     * Kirim notifikasi ke semua user aktif dengan role tertentu.
+     * Notifikasi identik dalam $dedupeMinutes terakhir tidak dikirim ulang.
+     *
+     * @param  array<int, string>  $roles
+     * @return int jumlah notifikasi yang dibuat
+     */
     public function notifyRoles(array $roles, string $type, string $message, array $refs = [], int $dedupeMinutes = 30): int
     {
         $users = User::query()

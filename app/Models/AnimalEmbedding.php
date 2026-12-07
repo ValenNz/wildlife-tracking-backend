@@ -18,6 +18,7 @@ class AnimalEmbedding extends Model
         'animal_id', 'species_id', 'media_id', 'prediction_id', 'source', 'model', 'vector', 'bbox', 'file_path', 'created_by',
     ];
 
+    /** Vektor 768 angka tidak dikirim ke frontend. */
     protected $hidden = ['vector'];
 
     protected function casts(): array
@@ -34,6 +35,7 @@ class AnimalEmbedding extends Model
         return $this->belongsTo(Animal::class, 'animal_id', 'animal_id');
     }
 
+    /** Kemiripan kosinus dua vektor (MegaDescriptor sudah dinormalisasi, jadi cukup dot product). */
     public static function similarity(array $a, array $b): float
     {
         $n = min(count($a), count($b));

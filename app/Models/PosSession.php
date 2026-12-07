@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/** Sesi kas kasir loket: dibuka dengan modal awal, ditutup dengan hitungan kas fisik. */
 class PosSession extends Model
 {
     protected $table = 'pos_sessions';

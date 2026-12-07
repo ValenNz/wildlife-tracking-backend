@@ -24,6 +24,7 @@ class ActivityLog extends Model
         return $this->belongsTo(User::class, 'user_id', 'user_id');
     }
 
+    /** Catat aktivitas penting (audit trail). Tidak pernah melempar exception. */
     public static function record(?int $userId, string $action, array $details = []): void
     {
         try {

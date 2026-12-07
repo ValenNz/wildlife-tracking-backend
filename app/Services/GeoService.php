@@ -7,6 +7,7 @@ use Illuminate\Support\Collection;
 
 class GeoService
 {
+    /** Jarak dua titik WGS84 dalam kilometer (haversine). */
     public function distanceKm(float $lat1, float $lon1, float $lat2, float $lon2): float
     {
         $earthRadius = 6371.0;
@@ -33,6 +34,7 @@ class GeoService
         return false;
     }
 
+    /** @return Collection<int, GeoZone> */
     public function zonesContaining(float $lat, float $lon): Collection
     {
         return GeoZone::query()->get()
@@ -40,6 +42,7 @@ class GeoService
             ->values();
     }
 
+    /** Zona yang memuat titik; jika tidak ada, zona dengan pusat terdekat dalam $maxKm. */
     public function resolveZone(?float $lat, ?float $lon, float $maxKm = 5.0): ?GeoZone
     {
         if ($lat === null || $lon === null) {
@@ -61,6 +64,7 @@ class GeoService
             ->first();
     }
 
+    /** Validasi struktur GeoJSON Polygon / MultiPolygon / Feature. */
     public function isValidPolygon(mixed $geojson): bool
     {
         if (! is_array($geojson)) {
@@ -134,6 +138,7 @@ class GeoService
         return false;
     }
 
+    /** Ray casting. Koordinat GeoJSON berurutan [lon, lat]. */
     private function ringContains(array $ring, float $lat, float $lon): bool
     {
         $inside = false;

@@ -8,6 +8,11 @@ use App\Services\AiPredictionService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
+/**
+ * Analisis AI di background (AI_QUEUE=true). Prediksi sudah dibuat lebih dulu dengan
+ * status `queued`; job ini mengubahnya ke `processing` lalu mengisi hasil analisis.
+ * Jalankan worker: php artisan queue:work --queue=ai,default
+ */
 class ProcessAiMedia implements ShouldQueue
 {
     use Queueable;

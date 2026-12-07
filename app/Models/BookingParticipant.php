@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/** Nama peserta saja; nomor identitas sengaja tidak disimpan (data pribadi). */
 class BookingParticipant extends Model
 {
     public $timestamps = false;

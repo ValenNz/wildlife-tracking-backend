@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
+/** IP klien dari X-Forwarded-For hanya dipercaya bila permintaan datang dari proxy yang dikonfigurasi. */
 class TrustedProxyTest extends TestCase
 {
     protected function tearDown(): void
@@ -33,7 +34,9 @@ class TrustedProxyTest extends TestCase
         TrustProxies::withHeaders(Request::HEADER_X_FORWARDED_FOR);
 
         $this->assertSame('36.80.1.2', $this->clientIp(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_FOR' => '36.80.1.2']));
+        // Klien memalsukan header lewat proxy: yang dipakai tetap IP paling kanan yang tidak tepercaya.
         $this->assertSame('36.80.1.2', $this->clientIp(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_FOR' => '9.9.9.9, 36.80.1.2']));
+        // Dari IP lain: header diabaikan.
         $this->assertSame('203.0.113.5', $this->clientIp(['REMOTE_ADDR' => '203.0.113.5', 'HTTP_X_FORWARDED_FOR' => '1.2.3.4']));
     }
 }

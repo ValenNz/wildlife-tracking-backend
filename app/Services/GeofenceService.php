@@ -6,8 +6,13 @@ use App\Models\AnimalGeoZone;
 use App\Models\GpsReading;
 use App\Models\TrackingDevice;
 
+/**
+ * Memproses pembacaan GPS baru: memperbarui status perangkat, mencatat satwa
+ * masuk/keluar zona (animal_geo_zones), dan mengirim peringatan zona berisiko.
+ */
 class GeofenceService
 {
+    /** Tipe zona yang dianggap rawan konflik manusia-satwa. */
     public const RISK_ZONE_TYPES = ['permukiman', 'perkebunan', 'jalan_raya'];
 
     public function __construct(

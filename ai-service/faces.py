@@ -1,3 +1,9 @@
+"""Deteksi & embedding wajah: YuNet (deteksi, MIT) + SFace (pengenal, Apache-2.0), model resmi OpenCV.
+
+ai-service hanya menghitung embedding 128 dimensi (sudah dinormalisasi). Pencocokan dengan wajah staf yang terdaftar
+dilakukan backend (galeri di database), sama seperti re-identifikasi satwa.
+"""
+
 from __future__ import annotations
 
 import os
@@ -27,6 +33,7 @@ class FaceModel:
         return MODEL_NAME
 
     def analyze(self, image_bgr: np.ndarray) -> list[dict]:
+        """Semua wajah di gambar: bbox relatif [x, y, w, h], skor deteksi, embedding 128-d ternormalisasi."""
         h, w = image_bgr.shape[:2]
         scale = min(1.0, MAX_SIDE / max(h, w))
         img = cv2.resize(image_bgr, (int(w * scale), int(h * scale))) if scale < 1.0 else image_bgr
@@ -54,6 +61,7 @@ class FaceModel:
 
 
 def read_image(path: str) -> np.ndarray:
+    """Baca gambar dengan orientasi EXIF yang benar (foto ponsel sering tersimpan miring)."""
     from PIL import Image, ImageOps
 
     with Image.open(path) as im:

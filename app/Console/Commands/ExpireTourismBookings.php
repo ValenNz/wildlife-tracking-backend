@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Services\Tourism\BookingService;
 use Illuminate\Console\Command;
 
+/** Melepas kuota pemesanan yang lewat batas bayar dan menutup kunjungan yang sudah lewat. */
 class ExpireTourismBookings extends Command
 {
     protected $signature = 'tourism:expire-bookings';

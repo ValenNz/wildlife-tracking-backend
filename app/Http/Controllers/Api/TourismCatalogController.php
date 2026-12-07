@@ -20,6 +20,10 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
+/**
+ * Katalog publik untuk calon pengunjung (tanpa login): rute, jadwal pemandu, tarif, simulasi harga.
+ * Tidak memuat data konservasi maupun kontak pribadi pemandu.
+ */
 class TourismCatalogController extends ApiController
 {
     public function __construct(private BookingService $bookings, private PricingService $pricing) {}
@@ -47,6 +51,7 @@ class TourismCatalogController extends ApiController
             ->latest()->limit(20)->get()
             ->map(fn (TourReview $r) => [
                 'review_id' => $r->review_id,
+                // Nama pengulas disingkat agar tidak membuka identitas lengkap.
                 'reviewer' => $this->shortName($r->user?->full_name),
                 'route_rating' => $r->route_rating,
                 'guide_rating' => $r->guide_rating,
@@ -103,6 +108,7 @@ class TourismCatalogController extends ApiController
         ]);
     }
 
+    /** Jadwal pemandu per shift dengan sisa kuota: GET /tourism/schedule?from=&to=&route_id= */
     public function schedule(Request $request)
     {
         $data = $request->validate([
@@ -115,6 +121,7 @@ class TourismCatalogController extends ApiController
 
         $from = $data['from'] ?? TourismClock::today();
         $to = $data['to'] ?? TourismClock::now()->addDays(13)->toDateString();
+        // Batasi rentang agar query tetap ringan.
         if (now()->parse($from)->diffInDays(now()->parse($to)) > 62) {
             return $this->error('Rentang jadwal maksimal 62 hari.', 422);
         }
@@ -138,6 +145,7 @@ class TourismCatalogController extends ApiController
         return $this->list(TicketPrice::where('is_active', true)->orderBy('category')->orderBy('amount')->get());
     }
 
+    /** Simulasi harga sebelum memesan (dihitung server). */
     public function quote(Request $request)
     {
         $data = $request->validate([
@@ -162,6 +170,7 @@ class TourismCatalogController extends ApiController
         ));
     }
 
+    /** Detail kontak darurat, informasi tiap pos jalur, & deteksi bahaya AI terkini untuk rute. */
     public function routeSafety(string $slug)
     {
         $route = TourRoute::where('slug', $slug)->where('is_active', true)->firstOrFail();
@@ -201,6 +210,7 @@ class TourismCatalogController extends ApiController
         ]);
     }
 
+    /** Kirim sinyal darurat instan (SOS) dari jalur ke petugas lapangan & admin. */
     public function sendEmergencyAlert(Request $request, string $slug)
     {
         $route = TourRoute::where('slug', $slug)->where('is_active', true)->firstOrFail();
@@ -251,6 +261,7 @@ class TourismCatalogController extends ApiController
         ], 'Sinyal darurat instan berhasil dikirim ke posko & petugas lapangan.', 201);
     }
 
+    /** @return array<int, array<string, mixed>> */
     private function resolvedEmergencyContacts(TourRoute $route): array
     {
         if (is_array($route->emergency_contacts) && count($route->emergency_contacts) > 0) {
@@ -288,6 +299,7 @@ class TourismCatalogController extends ApiController
         ];
     }
 
+    /** @return array<int, array<string, mixed>> */
     private function resolvedPostDetails(TourRoute $route): array
     {
         if (is_array($route->post_details) && count($route->post_details) > 0) {
@@ -339,6 +351,7 @@ class TourismCatalogController extends ApiController
         ];
     }
 
+    /** Tujuan pembayaran manual yang ditampilkan ke pengunjung. */
     public function paymentInfo()
     {
         $config = config('services.tourism');
@@ -359,6 +372,7 @@ class TourismCatalogController extends ApiController
         ]);
     }
 
+    /** @param Collection<int, GuideShift> $shifts */
     private function presentShifts($shifts): array
     {
         return $shifts->map(fn (GuideShift $s) => [

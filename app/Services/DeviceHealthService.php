@@ -11,6 +11,7 @@ class DeviceHealthService
 
     public function __construct(private NotificationService $notifier) {}
 
+    /** Kirim device_alert bila baterai rendah, sinyal lemah, atau kondisi rusak/hilang. */
     public function evaluate(TrackingDevice $device): void
     {
         $label = "Perangkat #{$device->device_id} ({$device->model})";

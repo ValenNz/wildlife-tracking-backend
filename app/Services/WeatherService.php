@@ -7,6 +7,7 @@ use App\Models\WeatherData;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
+/** Mengambil data cuaca historis per titik GPS dari Open-Meteo (gratis, tanpa API key). */
 class WeatherService
 {
     public function fetchForReading(GpsReading $reading): WeatherData

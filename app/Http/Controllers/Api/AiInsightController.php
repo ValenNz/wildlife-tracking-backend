@@ -9,6 +9,7 @@ use App\Services\Ai\VisionAnalyzer;
 use App\Services\AiSummaryService;
 use Illuminate\Http\Request;
 
+/** Fitur AI tambahan: ringkasan laporan, deteksi cepat, ancaman, kosakata, health check. */
 class AiInsightController extends ApiController
 {
     public function summaryReport(Request $request, AiSummaryService $summary)
@@ -24,6 +25,7 @@ class AiInsightController extends ApiController
         ), 'Ringkasan AI berhasil dibuat');
     }
 
+    /** Rekap data AI per periode (untuk tampilan & ekspor PDF summary report di frontend). */
     public function recap(Request $request, \App\Services\AiRecapService $recap)
     {
         $data = $request->validate([
@@ -49,6 +51,7 @@ class AiInsightController extends ApiController
         ]);
     }
 
+    /** Analisis cepat tanpa menyimpan berkas (untuk pratinjau). */
     public function detectObjects(Request $request, VisionAnalyzer $vision)
     {
         $request->validate(['file' => 'required|file|mimes:jpg,jpeg,png,webp|max:10240']);
@@ -72,6 +75,7 @@ class AiInsightController extends ApiController
         ], 'Deteksi objek berhasil');
     }
 
+    /** Daftar deteksi ancaman (tembakan, gergaji, perburuan, dll). */
     public function threats(Request $request)
     {
         $minLevel = $request->input('min_level', 'medium');
@@ -92,6 +96,7 @@ class AiInsightController extends ApiController
         return $this->list($query->orderByDesc('processed_at'));
     }
 
+    /** Kosakata & label untuk tampilan frontend. */
     public function vocabulary()
     {
         return $this->success([

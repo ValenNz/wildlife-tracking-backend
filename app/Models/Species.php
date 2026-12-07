@@ -21,6 +21,7 @@ class Species extends Model
         'distribution', 'population_estimate', 'threats', 'fun_facts', 'legal_protection', 'model_credit', 'model_hotspots', 'is_public',
     ];
 
+    /** Lokasi berkas model tidak pernah dikirim; klien memakai has_model + endpoint file. */
     protected $hidden = ['model_path'];
 
     protected $appends = ['has_model'];

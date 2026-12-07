@@ -9,6 +9,7 @@ use App\Services\Tourism\TourismClock;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
+/** POS loket: sesi kas, penjualan walk-in, kembalian, kuota bersama, void, tutup kas, laporan & otorisasi. */
 class PosTest extends TestCase
 {
     protected function setUp(): void
@@ -79,6 +80,7 @@ class PosTest extends TestCase
 
         $this->assertNull(Booking::where('booking_code', $res->json('data.booking_code'))->value('user_id'));
 
+        // Tiket loket memakai QR yang sama dengan tiket online: bisa di-check-in petugas pada tanggal kunjungan.
         $this->travelTo(TourismClock::at($shift->shift_date->toDateString(), '07:00'));
         $this->postJson('/api/tourism/check-in', ['ticket' => $res->json('data.qr_payload')], $this->loginAs('lapangan'))->assertOk();
     }
@@ -135,6 +137,7 @@ class PosTest extends TestCase
         $this->postJson('/api/pos/session/close', ['counted_cash' => $expected - 5000, 'note' => 'kurang'], $h)
             ->assertOk()->assertJsonPath('data.cash_difference', -5000)->assertJsonPath('data.is_open', false);
 
+        // Setelah ditutup: tidak bisa void lagi, tidak bisa jual sebelum buka sesi baru.
         $this->postJson("/api/pos/sales/{$a['booking_code']}/void", ['reason' => 'pelanggan batal'], $h)->assertStatus(409);
         $this->postJson('/api/pos/sales', $this->sale($shift), $h)->assertStatus(409);
     }
@@ -145,6 +148,7 @@ class PosTest extends TestCase
         $this->openSession($loket);
         $code = $this->postJson('/api/pos/sales', $this->sale($this->tomorrowShift()), $loket)->json('data.booking_code');
 
+        // Kasir lain (admin juga punya sell_tickets) tidak bisa void transaksi kasir lain.
         $admin = $this->loginAs('admin');
         $this->postJson("/api/pos/sales/{$code}/void", ['reason' => 'coba void'], $admin)->assertStatus(409);
         $this->getJson("/api/pos/sales/{$code}", $admin)->assertOk();
@@ -157,6 +161,7 @@ class PosTest extends TestCase
         foreach (['pengunjung', 'peneliti', 'lapangan'] as $user) {
             $this->getJson('/api/pos/session', $this->loginAs($user))->assertForbidden();
         }
+        // Pembelian loket tidak muncul di "Pesanan Saya" akun mana pun.
         $this->getJson('/api/visitor/bookings', $this->loginAs('pengunjung'))->assertOk()->assertJsonCount(0, 'data');
     }
 

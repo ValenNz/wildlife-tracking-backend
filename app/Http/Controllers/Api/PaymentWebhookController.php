@@ -7,6 +7,14 @@ use App\Services\Tourism\BookingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
+/**
+ * Notifikasi dari payment gateway: POST /payments/webhook
+ * Header X-Signature = hex(HMAC-SHA256(body mentah, PAYMENT_WEBHOOK_SECRET)).
+ * Body: {"reference": "PAY-...", "status": "paid|failed", "amount": 123000, "transaction_id": "..."}
+ *
+ * Ditolak bila rahasia belum diatur, tanda tangan salah, atau nominal tidak sama dengan tagihan.
+ * Idempoten: notifikasi berulang untuk transaksi yang sudah lunas tidak mengubah apa pun.
+ */
 class PaymentWebhookController extends ApiController
 {
     public function __construct(private BookingService $bookings) {}
